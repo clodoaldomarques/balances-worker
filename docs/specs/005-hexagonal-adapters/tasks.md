@@ -36,7 +36,7 @@
 - [x] T007 Rodar `go generate ./...`, `go test ./...` e `go build ./...` após o movimento
 - [x] BW-006 `git mv internal/worker/domain/daily/{balance,events,errors}.go → internal/core/daily/domain/`
 - [x] BW-007 `git mv internal/worker/domain/daily/service.go → internal/core/daily/application/service.go`; mover `service_test.go` junto
-- [ ] BW-008 `git mv internal/worker/domain/daily/interfaces.go → internal/core/daily/ports/outbound.go` (com `go:generate`); criar `inbound.go` com `ProcessBalanceEventUseCase`
+- [x] BW-008 `git mv internal/worker/domain/daily/interfaces.go → internal/core/daily/ports/outbound.go` (com `go:generate`); criar `inbound.go` com `ProcessBalanceEventUseCase`
 - [x] BW-009 `git mv internal/worker/domain/daily/mock.go → internal/core/daily/ports/mock.go` e regenerar
 - [x] BW-010 `git mv internal/worker/infra/sqs → internal/adapters/inbound/sqs`
 - [x] BW-011 `git mv internal/worker/infra/database/mysqldb → internal/adapters/outbound/mysql`
@@ -51,15 +51,15 @@
 
 ## Fase 2: Portas explícitas
 
-- [ ] T009 [P] Renomear portas para nomes intencionais (`BalanceEventQueue`, `DailyBalanceRepository`, `HealthChecker`)
-- [ ] T010 [P] Declarar a porta de entrada `ProcessBalanceEventUseCase` no core
-- [ ] T011 [P] Mudar construtores dos adapters para receber cliente/config em vez de chamar `config.New()` internamente
-- [ ] T012 [P] Regenerar mocks ao lado das portas e ajustar `service_test.go`
-- [ ] T013 [US1] Criar teste de contrato da porta com fake in-memory executando a mesma suíte do caso de uso
-- [ ] BW-014 Renomear `Queue` → `BalanceEventQueue` (porta de entrada) e `Repository` → `DailyBalanceRepository`
-- [ ] BW-015 Declarar `HealthChecker` no core; implementá-lo no adapter SQS e no servidor HTTP
-- [ ] BW-016 Trocar construtores dos adapters para receber cliente/config; remover `config.New()` de dentro deles
-- [ ] BW-017 Adicionar teste de contrato das portas com fake in-memory (mantendo `service_test.go` existente)
+- [x] T009 [P] Renomear portas para nomes intencionais (`BalanceEventQueue`, `DailyBalanceRepository`, `HealthChecker`)
+- [x] T010 [P] Declarar a porta de entrada `ProcessBalanceEventUseCase` no core
+- [x] T011 [P] Mudar construtores dos adapters para receber cliente/config em vez de chamar `config.New()` internamente
+- [x] T012 [P] Regenerar mocks ao lado das portas e ajustar `service_test.go`
+- [x] T013 [US1] Criar teste de contrato da porta com fake in-memory executando a mesma suíte do caso de uso
+- [x] BW-014 Renomear `Queue` → `BalanceEventQueue` (porta de entrada) e `Repository` → `DailyBalanceRepository`
+- [x] BW-015 Declarar `HealthChecker` no core; implementá-lo no adapter SQS e no servidor HTTP
+- [x] BW-016 Trocar construtores dos adapters para receber cliente/config; remover `config.New()` de dentro deles
+- [x] BW-017 Adicionar teste de contrato das portas com fake in-memory (mantendo `service_test.go` existente)
 
 **Checkpoint**: US1 e US2 verificáveis neste repo.
 

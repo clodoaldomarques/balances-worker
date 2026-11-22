@@ -23,7 +23,7 @@ func TestService_UpdateExistingBalance(t *testing.T) {
 		{
 			name: "when update existing balance without error",
 			setup: func(ctrl *gomock.Controller) *Service {
-				m := ports.NewMockRepository(ctrl)
+				m := ports.NewMockDailyBalanceRepository(ctrl)
 				m.EXPECT().RetrieveLastBalance(gomock.Any(), gomock.Eq(int64(1234)), gomock.Eq("TN-Test")).Return(buildFakeBalance("2024-12-01"), nil).Times(1)
 				m.EXPECT().UpdateExistingBalance(gomock.Any(), gomock.Any()).Return(nil).Times(1)
 				return NewService(m)
@@ -38,7 +38,7 @@ func TestService_UpdateExistingBalance(t *testing.T) {
 		{
 			name: "when fill latest balances",
 			setup: func(ctrl *gomock.Controller) *Service {
-				m := ports.NewMockRepository(ctrl)
+				m := ports.NewMockDailyBalanceRepository(ctrl)
 				m.EXPECT().RetrieveLastBalance(gomock.Any(), gomock.Eq(int64(1234)), gomock.Eq("TN-Test")).Return(buildFakeBalance("2024-12-01"), nil).Times(1)
 				m.EXPECT().SaveNewBalance(gomock.Any(), gomock.Any()).Return(nil).Times(9)
 				return NewService(m)
@@ -53,7 +53,7 @@ func TestService_UpdateExistingBalance(t *testing.T) {
 		{
 			name: "when update existing balance with retrieve error",
 			setup: func(ctrl *gomock.Controller) *Service {
-				m := ports.NewMockRepository(ctrl)
+				m := ports.NewMockDailyBalanceRepository(ctrl)
 				m.EXPECT().RetrieveLastBalance(gomock.Any(), gomock.Eq(int64(1234)), gomock.Eq("TN-Test")).Return(domain.Balance{}, errors.New("not found")).Times(1)
 				return NewService(m)
 			},
@@ -67,7 +67,7 @@ func TestService_UpdateExistingBalance(t *testing.T) {
 		{
 			name: "when update existing balance with update error",
 			setup: func(ctrl *gomock.Controller) *Service {
-				m := ports.NewMockRepository(ctrl)
+				m := ports.NewMockDailyBalanceRepository(ctrl)
 				m.EXPECT().RetrieveLastBalance(gomock.Any(), gomock.Eq(int64(1234)), gomock.Eq("TN-Test")).Return(buildFakeBalance("2024-12-01"), nil).Times(1)
 				m.EXPECT().UpdateExistingBalance(gomock.Any(), gomock.Any()).Return(errors.New("fail")).Times(1)
 				return NewService(m)

@@ -5,28 +5,34 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/clodoaldomarques/balances-worker/config"
-	"github.com/clodoaldomarques/balances-worker/internal/core/daily/domain"
-	"github.com/clodoaldomarques/core-sdk/pkg/zap/logger"
-
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/aws/aws-sdk-go-v2/service/sqs/types"
+	"github.com/clodoaldomarques/balances-worker/internal/core/daily/domain"
+	"github.com/clodoaldomarques/balances-worker/internal/core/daily/ports"
+	"github.com/clodoaldomarques/core-sdk/pkg/zap/logger"
+)
+
+var (
+	_ ports.BalanceEventQueue = (*Handler)(nil)
+	_ ports.HealthChecker     = (*Handler)(nil)
 )
 
 type Handler struct {
-	ctx         context.Context
-	sqsClient   *sqs.Client
-	queueUrl    string
+	ctx       context.Context
+	sqsClient *sqs.Client
+	queueUrl  string
+	// maxMessages e waitTime permanecem sem uso: o comportamento do ReceiveMessage
+	// deste adapter está congelado pelas specs 001-005 (ver decisions.md).
 	maxMessages int32
 	waitTime    int32
 }
 
-func NewHandler(ctx context.Context, maxMessages, waitTime int32) *Handler {
+func NewHandler(ctx context.Context, sqsClient *sqs.Client, queueURL string, maxMessages, waitTime int32) *Handler {
 	return &Handler{
 		ctx:       ctx,
-		sqsClient: NewSQSClient(ctx),
-		queueUrl:  config.New().BalancesSQSQueue,
+		sqsClient: sqsClient,
+		queueUrl:  queueURL,
 	}
 }
 
@@ -64,6 +70,18 @@ func (c Handler) DeleteMessages(receiptHandles []string) error {
 		})
 	}
 	return err
+}
+
+func (c Handler) Check(ctx context.Context) error {
+	_, err := c.sqsClient.GetQueueAttributes(ctx, &sqs.GetQueueAttributesInput{
+		QueueUrl:       aws.String(c.queueUrl),
+		AttributeNames: []types.QueueAttributeName{types.QueueAttributeNameQueueArn},
+	})
+	return err
+}
+
+func (c Handler) Close(ctx context.Context) {
+	logger.Info(ctx, "ending queue connection", logger.Fields{})
 }
 
 func messageToEvent(messages []types.Message) (map[string]domain.Event, error) {

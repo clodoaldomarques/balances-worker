@@ -6,7 +6,13 @@ import (
 	"time"
 
 	"github.com/clodoaldomarques/balances-worker/internal/core/daily/domain"
+	"github.com/clodoaldomarques/balances-worker/internal/core/daily/ports"
 	"github.com/clodoaldomarques/core-sdk/pkg/zap/logger"
+)
+
+var (
+	_ ports.DailyBalanceRepository = (*Repository)(nil)
+	_ ports.HealthChecker          = (*Repository)(nil)
 )
 
 var (
@@ -21,18 +27,16 @@ type Repository struct {
 	db  *sql.DB
 }
 
-func NewRepository(ctx context.Context) *Repository {
-	db, err := Connect()
-	if err != nil {
-		logger.Error(ctx, "error on connect to database", logger.Fields{"error": err.Error()})
-		return &Repository{ctx: ctx}
-	}
-
+func NewRepository(ctx context.Context, db *sql.DB) *Repository {
 	return &Repository{ctx: ctx, db: db}
 }
 
 func (r Repository) Close() {
 	r.db.Close()
+}
+
+func (r Repository) Check(ctx context.Context) error {
+	return r.db.PingContext(ctx)
 }
 
 func (r Repository) SaveNewBalance(ctx context.Context, b domain.Balance) error {
