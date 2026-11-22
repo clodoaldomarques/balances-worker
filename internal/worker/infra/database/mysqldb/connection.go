@@ -5,7 +5,7 @@ import (
 	"database/sql"
 
 	"github.com/clodoaldomarques/balances-worker/config"
-	"github.com/clodoaldomarques/core-sdk/pkg/logger"
+	"github.com/clodoaldomarques/core-sdk/pkg/zap/logger"
 
 	_ "github.com/go-sql-driver/mysql"
 )

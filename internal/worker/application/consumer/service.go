@@ -7,7 +7,7 @@ import (
 	"github.com/clodoaldomarques/balances-worker/internal/worker/domain/daily"
 	"github.com/clodoaldomarques/balances-worker/internal/worker/infra/database/mysqldb"
 	"github.com/clodoaldomarques/balances-worker/internal/worker/infra/sqs"
-	"github.com/clodoaldomarques/core-sdk/pkg/logger"
+	"github.com/clodoaldomarques/core-sdk/pkg/zap/logger"
 )
 
 type Consumer struct {

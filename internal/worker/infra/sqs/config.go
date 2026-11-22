@@ -6,7 +6,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	"github.com/clodoaldomarques/balances-api/config"
 	"github.com/clodoaldomarques/core-sdk/pkg/aws"
-	"github.com/clodoaldomarques/core-sdk/pkg/logger"
+	"github.com/clodoaldomarques/core-sdk/pkg/zap/logger"
 )
 
 func NewSQSClient(ctx context.Context) *sqs.Client {

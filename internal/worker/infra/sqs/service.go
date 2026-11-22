@@ -7,7 +7,7 @@ import (
 
 	"github.com/clodoaldomarques/balances-worker/config"
 	"github.com/clodoaldomarques/balances-worker/internal/shared/domain/events"
-	"github.com/clodoaldomarques/core-sdk/pkg/logger"
+	"github.com/clodoaldomarques/core-sdk/pkg/zap/logger"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
