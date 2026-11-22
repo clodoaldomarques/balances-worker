@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/clodoaldomarques/balances-worker/config"
-	"github.com/clodoaldomarques/balances-worker/internal/worker/domain/daily"
+	"github.com/clodoaldomarques/balances-worker/internal/core/daily/domain"
 	"github.com/clodoaldomarques/core-sdk/pkg/zap/logger"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -22,7 +22,7 @@ type Handler struct {
 	waitTime    int32
 }
 
-func New(ctx context.Context, maxMessages, waitTime int32) *Handler {
+func NewHandler(ctx context.Context, maxMessages, waitTime int32) *Handler {
 	return &Handler{
 		ctx:       ctx,
 		sqsClient: NewSQSClient(ctx),
@@ -30,7 +30,7 @@ func New(ctx context.Context, maxMessages, waitTime int32) *Handler {
 	}
 }
 
-func (c Handler) Retrieve(ctx context.Context) (map[string]daily.Event, error) {
+func (c Handler) Retrieve(ctx context.Context) (map[string]domain.Event, error) {
 	result, err := c.sqsClient.ReceiveMessage(ctx, &sqs.ReceiveMessageInput{
 		QueueUrl:            aws.String(c.queueUrl),
 		MaxNumberOfMessages: c.maxMessages,
@@ -41,7 +41,7 @@ func (c Handler) Retrieve(ctx context.Context) (map[string]daily.Event, error) {
 			"queue": c.queueUrl,
 			"error": err.Error(),
 		})
-		return map[string]daily.Event{}, err
+		return map[string]domain.Event{}, err
 	}
 
 	return messageToEvent(result.Messages)
@@ -66,19 +66,19 @@ func (c Handler) DeleteMessages(receiptHandles []string) error {
 	return err
 }
 
-func messageToEvent(messages []types.Message) (map[string]daily.Event, error) {
-	evts := map[string]daily.Event{}
+func messageToEvent(messages []types.Message) (map[string]domain.Event, error) {
+	evts := map[string]domain.Event{}
 	for _, m := range messages {
 		var objectMap map[string]string
 		err := json.Unmarshal([]byte(*m.Body), &objectMap)
 		if err != nil {
-			return map[string]daily.Event{}, err
+			return map[string]domain.Event{}, err
 		}
 
-		var evt daily.Event
+		var evt domain.Event
 		err = json.Unmarshal([]byte(objectMap["Message"]), &evt)
 		if err != nil {
-			return map[string]daily.Event{}, err
+			return map[string]domain.Event{}, err
 		}
 		evts[*m.ReceiptHandle] = evt
 	}

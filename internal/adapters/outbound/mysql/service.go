@@ -1,11 +1,11 @@
-package mysqldb
+package mysql
 
 import (
 	"context"
 	"database/sql"
 	"time"
 
-	"github.com/clodoaldomarques/balances-worker/internal/worker/domain/daily"
+	"github.com/clodoaldomarques/balances-worker/internal/core/daily/domain"
 	"github.com/clodoaldomarques/core-sdk/pkg/zap/logger"
 )
 
@@ -35,7 +35,7 @@ func (r Repository) Close() {
 	r.db.Close()
 }
 
-func (r Repository) SaveNewBalance(ctx context.Context, b daily.Balance) error {
+func (r Repository) SaveNewBalance(ctx context.Context, b domain.Balance) error {
 	bt := buildBalanceTable(b)
 	statement, err := r.db.Prepare(INSERT_BALANCE)
 	if err != nil {
@@ -55,7 +55,7 @@ func (r Repository) SaveNewBalance(ctx context.Context, b daily.Balance) error {
 	}
 	return nil
 }
-func (r Repository) UpdateExistingBalance(ctx context.Context, b daily.Balance) error {
+func (r Repository) UpdateExistingBalance(ctx context.Context, b domain.Balance) error {
 	bt := buildBalanceTable(b)
 	statement, err := r.db.Prepare(UPDATE_BALANCE)
 	if err != nil {
@@ -76,7 +76,7 @@ func (r Repository) UpdateExistingBalance(ctx context.Context, b daily.Balance) 
 	}
 	return nil
 }
-func (r Repository) RetrieveLastBalance(ctx context.Context, accountID int64, orgID string) (daily.Balance, error) {
+func (r Repository) RetrieveLastBalance(ctx context.Context, accountID int64, orgID string) (domain.Balance, error) {
 	var b Balance
 	err := r.db.QueryRow(SELECT_LAST_BALANCE, accountID, orgID).Scan(
 		&b.Date,
@@ -87,12 +87,12 @@ func (r Repository) RetrieveLastBalance(ctx context.Context, accountID int64, or
 	)
 	if err != nil {
 		logger.Error(ctx, "error on retrieve existing balance", logger.Fields{"account": accountID, "error": err.Error(), "sql": SELECT_LAST_BALANCE})
-		return daily.Balance{}, err
+		return domain.Balance{}, err
 	}
 	return b.toEntity(), nil
 
 }
 
-func (r Repository) RetrieveBalanceByPeriod(ctx context.Context, accountID int64, orgID string, initialDate, finalDate time.Time) ([]daily.Balance, error) {
+func (r Repository) RetrieveBalanceByPeriod(ctx context.Context, accountID int64, orgID string, initialDate, finalDate time.Time) ([]domain.Balance, error) {
 	return nil, nil
 }

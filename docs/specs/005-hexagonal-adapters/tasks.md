@@ -31,17 +31,17 @@
 
 ## Fase 1: Movimento físico
 
-- [ ] T005 [P] Executar o mapeamento de pastas de [plan.md](plan.md) neste repo, sem alterar regras de negócio
-- [ ] T006 [P] Ajustar todos os imports e as diretivas `go:generate` (que vão junto com `interfaces.go` para `ports/`)
-- [ ] T007 Rodar `go generate ./...`, `go test ./...` e `go build ./...` após o movimento
-- [ ] BW-006 `git mv internal/worker/domain/daily/{balance,events,errors}.go → internal/core/daily/domain/`
-- [ ] BW-007 `git mv internal/worker/domain/daily/service.go → internal/core/daily/application/service.go`; mover `service_test.go` junto
+- [x] T005 [P] Executar o mapeamento de pastas de [plan.md](plan.md) neste repo, sem alterar regras de negócio
+- [x] T006 [P] Ajustar todos os imports e as diretivas `go:generate` (que vão junto com `interfaces.go` para `ports/`)
+- [x] T007 Rodar `go generate ./...`, `go test ./...` e `go build ./...` após o movimento
+- [x] BW-006 `git mv internal/worker/domain/daily/{balance,events,errors}.go → internal/core/daily/domain/`
+- [x] BW-007 `git mv internal/worker/domain/daily/service.go → internal/core/daily/application/service.go`; mover `service_test.go` junto
 - [ ] BW-008 `git mv internal/worker/domain/daily/interfaces.go → internal/core/daily/ports/outbound.go` (com `go:generate`); criar `inbound.go` com `ProcessBalanceEventUseCase`
-- [ ] BW-009 `git mv internal/worker/domain/daily/mock.go → internal/core/daily/ports/mock.go` e regenerar
-- [ ] BW-010 `git mv internal/worker/infra/sqs → internal/adapters/inbound/sqs`
-- [ ] BW-011 `git mv internal/worker/infra/database/mysqldb → internal/adapters/outbound/mysql`
-- [ ] BW-012 `git mv internal/worker/infra/rest/server → internal/adapters/inbound/http/server`
-- [ ] BW-013 Ajustar imports e rodar suíte completa
+- [x] BW-009 `git mv internal/worker/domain/daily/mock.go → internal/core/daily/ports/mock.go` e regenerar
+- [x] BW-010 `git mv internal/worker/infra/sqs → internal/adapters/inbound/sqs`
+- [x] BW-011 `git mv internal/worker/infra/database/mysqldb → internal/adapters/outbound/mysql`
+- [x] BW-012 `git mv internal/worker/infra/rest/server → internal/adapters/inbound/http/server`
+- [x] BW-013 Ajustar imports e rodar suíte completa
 
 **Não aplicáveis aqui**: T020-T023 (remoção de `gringotts`/`ProgramAPI`/`ollama`, ausentes neste repo).
 

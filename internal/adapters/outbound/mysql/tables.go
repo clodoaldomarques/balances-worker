@@ -1,9 +1,9 @@
-package mysqldb
+package mysql
 
 import (
 	"time"
 
-	"github.com/clodoaldomarques/balances-worker/internal/worker/domain/daily"
+	"github.com/clodoaldomarques/balances-worker/internal/core/daily/domain"
 	"github.com/clodoaldomarques/core-sdk/pkg/commons"
 )
 
@@ -15,8 +15,8 @@ type Balance struct {
 	Version   int64              `json:"version"`
 }
 
-func (b Balance) toEntity() daily.Balance {
-	return daily.Balance{
+func (b Balance) toEntity() domain.Balance {
+	return domain.Balance{
 		Date:      b.Date,
 		AccountID: b.AccountID,
 		OrgID:     b.OrgID,
@@ -25,7 +25,7 @@ func (b Balance) toEntity() daily.Balance {
 	}
 }
 
-func buildBalanceTable(b daily.Balance) Balance {
+func buildBalanceTable(b domain.Balance) Balance {
 	return Balance{
 		Date:      b.Date,
 		AccountID: b.AccountID,

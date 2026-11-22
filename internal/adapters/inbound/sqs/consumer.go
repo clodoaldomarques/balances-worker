@@ -1,19 +1,21 @@
-package consumer
+package sqs
 
 import (
 	"context"
 	"encoding/json"
 
-	"github.com/clodoaldomarques/balances-worker/internal/worker/domain/daily"
+	"github.com/clodoaldomarques/balances-worker/internal/core/daily/application"
+	"github.com/clodoaldomarques/balances-worker/internal/core/daily/domain"
+	"github.com/clodoaldomarques/balances-worker/internal/core/daily/ports"
 	"github.com/clodoaldomarques/core-sdk/pkg/zap/logger"
 )
 
 type Consumer struct {
-	sqs  Queue
-	serv daily.Service
+	sqs  ports.Queue
+	serv application.Service
 }
 
-func New(queue Queue, serv daily.Service) *Consumer {
+func New(queue ports.Queue, serv application.Service) *Consumer {
 	return &Consumer{
 		sqs:  queue,
 		serv: serv,
@@ -44,14 +46,14 @@ func (c Consumer) Start() {
 	}
 }
 
-var eventFunc = map[daily.Type]func(context.Context, daily.Service, daily.Event) error{
-	daily.CREATE_ACCOUNT: processCreateAccount,
-	daily.UPDATE_ACCOUNT: processUpdateAccount,
-	daily.PROCESS_ENTRY:  processProcessEntry,
+var eventFunc = map[domain.Type]func(context.Context, application.Service, domain.Event) error{
+	domain.CREATE_ACCOUNT: processCreateAccount,
+	domain.UPDATE_ACCOUNT: processUpdateAccount,
+	domain.PROCESS_ENTRY:  processProcessEntry,
 }
 
-func processCreateAccount(ctx context.Context, s daily.Service, e daily.Event) error {
-	var cae daily.CreateAccountEvent
+func processCreateAccount(ctx context.Context, s application.Service, e domain.Event) error {
+	var cae domain.CreateAccountEvent
 
 	jsonStr, err := json.Marshal(e.Data)
 	if err != nil {
@@ -68,8 +70,8 @@ func processCreateAccount(ctx context.Context, s daily.Service, e daily.Event) e
 	return nil
 }
 
-func processUpdateAccount(ctx context.Context, s daily.Service, e daily.Event) error {
-	var uae daily.UpdateAccountEvent
+func processUpdateAccount(ctx context.Context, s application.Service, e domain.Event) error {
+	var uae domain.UpdateAccountEvent
 	jsonStr, err := json.Marshal(e.Data)
 	if err != nil {
 		return err
@@ -85,8 +87,8 @@ func processUpdateAccount(ctx context.Context, s daily.Service, e daily.Event) e
 	return nil
 }
 
-func processProcessEntry(ctx context.Context, s daily.Service, e daily.Event) error {
-	var pee daily.ProcessEntryEvent
+func processProcessEntry(ctx context.Context, s application.Service, e domain.Event) error {
+	var pee domain.ProcessEntryEvent
 	jsonStr, err := json.Marshal(e.Data)
 	if err != nil {
 		return err
@@ -102,7 +104,7 @@ func processProcessEntry(ctx context.Context, s daily.Service, e daily.Event) er
 	return nil
 }
 
-func (c Consumer) process(ctx context.Context, e daily.Event) error {
+func (c Consumer) process(ctx context.Context, e domain.Event) error {
 	logger.Info(ctx, "event processed", logger.Fields{
 		"event_id":   e.EventID,
 		"event_type": e.EventType,
@@ -110,7 +112,7 @@ func (c Consumer) process(ctx context.Context, e daily.Event) error {
 		"event_date": e.EventDate,
 	})
 
-	if err := eventFunc[daily.Type(e.EventType)](ctx, c.serv, e); err != nil {
+	if err := eventFunc[domain.Type(e.EventType)](ctx, c.serv, e); err != nil {
 		return err
 	}
 
