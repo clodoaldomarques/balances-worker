@@ -67,17 +67,17 @@
 
 ## Fase 3: Composition root
 
-- [ ] T014 [P] Criar a construção de adapters em `cmd/main.go` (raiz hoje vazia neste repo)
-- [ ] T015 [US2][P] Fazer o consumer depender da porta de entrada em vez da implementação concreta
-- [ ] T016 [US3][P] Injetar `HealthChecker` no servidor HTTP
-- [ ] T017 [US3] Centralizar o mapeamento de erros no adaptador de entrada
-- [ ] T018 [US3] Garantir que `Close()` dos adapters seja chamado no graceful shutdown
-- [ ] T019 [US2] Adicionar teste do adaptador SQS com fake da porta de entrada
-- [ ] BW-018 Criar `cmd/main.go`: config, cliente SQS, repositório MySQL, caso de uso, consumer e servidor; injetar dependências
-- [ ] BW-019 Transformar `consumer.New(ctx)` em construtor que recebe `Queue` e `ProcessBalanceEventUseCase`
-- [ ] BW-020 Ajustar `server.New` para receber `HealthChecker` injetado
-- [ ] BW-021 Fechar adapters no graceful shutdown
-- [ ] BW-022 Adicionar teste do adaptador SQS com fake do caso de uso
+- [x] T014 [P] Criar a construção de adapters em `cmd/main.go` (raiz hoje vazia neste repo)
+- [x] T015 [US2][P] Fazer o consumer depender da porta de entrada em vez da implementação concreta
+- [x] T016 [US3][P] Injetar `HealthChecker` no servidor HTTP
+- [x] T017 [US3] Centralizar o mapeamento de erros no adaptador de entrada (não aplicável: o único endpoint HTTP não retorna erros de domínio)
+- [x] T018 [US3] Garantir que `Close()` dos adapters seja chamado no graceful shutdown
+- [x] T019 [US2] Adicionar teste do adaptador SQS com fake da porta de entrada
+- [x] BW-018 Criar `cmd/main.go`: config, cliente SQS, repositório MySQL, caso de uso, consumer e servidor; injetar dependências
+- [x] BW-019 Transformar `consumer.New(ctx)` em construtor que recebe `Queue` e `ProcessBalanceEventUseCase`
+- [x] BW-020 Ajustar `server.New` para receber `HealthChecker` injetado
+- [x] BW-021 Fechar adapters no graceful shutdown
+- [x] BW-022 Adicionar teste do adaptador SQS com fake do caso de uso
 
 **Checkpoint**: SC-003 neste repo.
 
