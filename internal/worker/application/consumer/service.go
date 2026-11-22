@@ -5,8 +5,6 @@ import (
 	"encoding/json"
 
 	"github.com/clodoaldomarques/balances-worker/internal/worker/domain/daily"
-	"github.com/clodoaldomarques/balances-worker/internal/worker/infra/database/mysqldb"
-	"github.com/clodoaldomarques/balances-worker/internal/worker/infra/sqs"
 	"github.com/clodoaldomarques/core-sdk/pkg/zap/logger"
 )
 
@@ -15,10 +13,10 @@ type Consumer struct {
 	serv daily.Service
 }
 
-func New(ctx context.Context) *Consumer {
+func New(queue Queue, serv daily.Service) *Consumer {
 	return &Consumer{
-		sqs:  sqs.New(ctx, 10, 1),
-		serv: *daily.NewService(mysqldb.NewRepository(ctx)),
+		sqs:  queue,
+		serv: serv,
 	}
 }
 
@@ -46,13 +44,13 @@ func (c Consumer) Start() {
 	}
 }
 
-var eventFunc = map[events.Type]func(context.Context, daily.Service, events.Event) error{
+var eventFunc = map[daily.Type]func(context.Context, daily.Service, daily.Event) error{
 	daily.CREATE_ACCOUNT: processCreateAccount,
 	daily.UPDATE_ACCOUNT: processUpdateAccount,
 	daily.PROCESS_ENTRY:  processProcessEntry,
 }
 
-func processCreateAccount(ctx context.Context, s daily.Service, e events.Event) error {
+func processCreateAccount(ctx context.Context, s daily.Service, e daily.Event) error {
 	var cae daily.CreateAccountEvent
 
 	jsonStr, err := json.Marshal(e.Data)
@@ -70,7 +68,7 @@ func processCreateAccount(ctx context.Context, s daily.Service, e events.Event) 
 	return nil
 }
 
-func processUpdateAccount(ctx context.Context, s daily.Service, e events.Event) error {
+func processUpdateAccount(ctx context.Context, s daily.Service, e daily.Event) error {
 	var uae daily.UpdateAccountEvent
 	jsonStr, err := json.Marshal(e.Data)
 	if err != nil {
@@ -87,7 +85,7 @@ func processUpdateAccount(ctx context.Context, s daily.Service, e events.Event) 
 	return nil
 }
 
-func processProcessEntry(ctx context.Context, s daily.Service, e events.Event) error {
+func processProcessEntry(ctx context.Context, s daily.Service, e daily.Event) error {
 	var pee daily.ProcessEntryEvent
 	jsonStr, err := json.Marshal(e.Data)
 	if err != nil {
@@ -104,7 +102,7 @@ func processProcessEntry(ctx context.Context, s daily.Service, e events.Event) e
 	return nil
 }
 
-func (c Consumer) process(ctx context.Context, e events.Event) error {
+func (c Consumer) process(ctx context.Context, e daily.Event) error {
 	logger.Info(ctx, "event processed", logger.Fields{
 		"event_id":   e.EventID,
 		"event_type": e.EventType,
@@ -112,7 +110,7 @@ func (c Consumer) process(ctx context.Context, e events.Event) error {
 		"event_date": e.EventDate,
 	})
 
-	if err := eventFunc[e.EventType](ctx, c.serv, e); err != nil {
+	if err := eventFunc[daily.Type(e.EventType)](ctx, c.serv, e); err != nil {
 		return err
 	}
 

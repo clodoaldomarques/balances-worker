@@ -14,16 +14,16 @@
 
 ## Fase 0: Reparar o baseline e criar a guarda
 
-- [ ] T001 Rodar `go test ./...` e `go build ./...` neste repo e registrar os erros atuais antes de qualquer mudança
-- [ ] T002 [P] Criar `scripts/check-architecture.sh`: falha se `internal/core/**` importar `internal/adapters`, SDK de cloud, Echo ou `config`
-- [ ] T003 [P] Adicionar alvo `arch-check` ao `Makefile` e documentá-lo neste repo
-- [ ] T004 Confirmar thread safety do cliente SQS e da conexão MySQL para uso compartilhado
-- [ ] T008 Corrigir o build deste repo (imports `application → infra`, pacote `internal/shared/domain/events` inexistente e dependências) antes de prosseguir
-- [ ] BW-001 Rodar `go test ./...` e documentar os erros de compilação atuais
-- [ ] BW-002 Decidir a origem do contrato de eventos: mover `Event`/`EventType` para `internal/core/daily/domain` ou dependência explícita de outro módulo; registrar a decisão neste diretório
-- [ ] BW-003 Quebrar `consumer.New(ctx)` para que `application` não importe `infra`: injetar `Queue` e `daily.Service` por parâmetro
-- [ ] BW-004 Fazer `go build ./...` passar antes de qualquer movimento de pasta
-- [ ] BW-005 Criar `scripts/check-architecture.sh` e `make arch-check`
+- [x] T001 Rodar `go test ./...` e `go build ./...` neste repo e registrar os erros atuais antes de qualquer mudança
+- [x] T002 [P] Criar `scripts/check-architecture.sh`: falha se `internal/core/**` importar `internal/adapters`, SDK de cloud, Echo ou `config`
+- [x] T003 [P] Adicionar alvo `arch-check` ao `Makefile` e documentá-lo neste repo
+- [x] T004 Confirmar thread safety do cliente SQS e da conexão MySQL para uso compartilhado
+- [x] T008 Corrigir o build deste repo (imports `application → infra`, pacote `internal/shared/domain/events` inexistente e dependências) antes de prosseguir
+- [x] BW-001 Rodar `go test ./...` e documentar os erros de compilação atuais
+- [x] BW-002 Decidir a origem do contrato de eventos: mover `Event`/`EventType` para `internal/core/daily/domain` ou dependência explícita de outro módulo; registrar a decisão neste diretório
+- [x] BW-003 Quebrar `consumer.New(ctx)` para que `application` não importe `infra`: injetar `Queue` e `daily.Service` por parâmetro
+- [x] BW-004 Fazer `go build ./...` passar antes de qualquer movimento de pasta
+- [x] BW-005 Criar `scripts/check-architecture.sh` e `make arch-check`
 
 **Checkpoint**: `go build ./...` e `go test ./...` verdes com o layout atual; decisão sobre o contrato de eventos registrada.
 

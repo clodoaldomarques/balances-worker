@@ -3,6 +3,7 @@ package daily
 import (
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 )
 
@@ -18,11 +19,21 @@ const (
 	Blocked   = "blocked"
 )
 
+type Type string
+
+// Event is the envelope consumed from SQS, equivalent to the contract emitted by balances-api.
+type Event struct {
+	EventID   uuid.UUID `json:"event_id"`
+	EventType string    `json:"event_type"`
+	Data      any       `json:"event_data"`
+	EventDate time.Time `json:"event_date"`
+}
+
 var (
-	CREATE_ACCOUNT events.Type = "create_account"
-	UPDATE_ACCOUNT events.Type = "update_account"
-	PROCESS_ENTRY  events.Type = "process_entry"
-	layout                     = "2006-01-02"
+	CREATE_ACCOUNT Type = "create_account"
+	UPDATE_ACCOUNT Type = "update_account"
+	PROCESS_ENTRY  Type = "process_entry"
+	layout              = "2006-01-02"
 )
 
 type CreateAccountEvent struct {

@@ -6,7 +6,7 @@ import (
 	"fmt"
 
 	"github.com/clodoaldomarques/balances-worker/config"
-	"github.com/clodoaldomarques/balances-worker/internal/shared/domain/events"
+	"github.com/clodoaldomarques/balances-worker/internal/worker/domain/daily"
 	"github.com/clodoaldomarques/core-sdk/pkg/zap/logger"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -30,7 +30,7 @@ func New(ctx context.Context, maxMessages, waitTime int32) *Handler {
 	}
 }
 
-func (c Handler) Retrieve(ctx context.Context) (map[string]events.Event, error) {
+func (c Handler) Retrieve(ctx context.Context) (map[string]daily.Event, error) {
 	result, err := c.sqsClient.ReceiveMessage(ctx, &sqs.ReceiveMessageInput{
 		QueueUrl:            aws.String(c.queueUrl),
 		MaxNumberOfMessages: c.maxMessages,
@@ -41,7 +41,7 @@ func (c Handler) Retrieve(ctx context.Context) (map[string]events.Event, error) 
 			"queue": c.queueUrl,
 			"error": err.Error(),
 		})
-		return map[string]events.Event{}, err
+		return map[string]daily.Event{}, err
 	}
 
 	return messageToEvent(result.Messages)
@@ -66,19 +66,19 @@ func (c Handler) DeleteMessages(receiptHandles []string) error {
 	return err
 }
 
-func messageToEvent(messages []types.Message) (map[string]events.Event, error) {
-	evts := map[string]events.Event{}
+func messageToEvent(messages []types.Message) (map[string]daily.Event, error) {
+	evts := map[string]daily.Event{}
 	for _, m := range messages {
 		var objectMap map[string]string
 		err := json.Unmarshal([]byte(*m.Body), &objectMap)
 		if err != nil {
-			return map[string]events.Event{}, err
+			return map[string]daily.Event{}, err
 		}
 
-		var evt events.Event
+		var evt daily.Event
 		err = json.Unmarshal([]byte(objectMap["Message"]), &evt)
 		if err != nil {
-			return map[string]events.Event{}, err
+			return map[string]daily.Event{}, err
 		}
 		evts[*m.ReceiptHandle] = evt
 	}
