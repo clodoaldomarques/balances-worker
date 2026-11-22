@@ -6,7 +6,7 @@
 
 **Repo**: `github.com/clodoaldomarques/balances-worker`
 
-**Status**: Proposta — especificação **prescritiva** (estado desejado), ainda não implementada
+**Status**: Implementada em 2026-11-22 — especificação **prescritiva** (Fases 0, 1, 2, 3 e 5 concluídas; Fase 4 diferida)
 
 **Entrada**: engenharia reversa deste repo (`internal/worker/**`, `go.mod`, `cmd/` vazio) e convenção da família ledger/balances registrada neste diretório.
 
@@ -153,9 +153,20 @@ Como mantenedor, quero eliminar os pacotes inexistentes e as dependências desat
 - **SC-006**: `go mod tidy` sem dependências órfãs e sem referências a pacotes de eventos inexistentes, `gringotts`, `ProgramAPI`, `Griphook` ou `ollama`.
 - **SC-007**: `make arch-check` falha quando um import proibido é introduzido artificialmente e passa no estado final.
 
+## Implementação
+
+Concluída em 2026-11-22 em quatro commits de fase na branch `005-hexagonal-adapters`:
+
+- `d0f4f9b` — reparo do baseline, decisão sobre o contrato de eventos, injeção no consumer e `make arch-check`;
+- `8cbc249` — movimento físico para `internal/core/**` e `internal/adapters/**`;
+- `7bda8b6` — portas nomeadas, `HealthChecker`, construtores com dependências injetadas, mocks com `go.uber.org/mock` e teste de contrato com fake in-memory;
+- `ee49622` — `cmd/main.go`, consumer e servidor com portas injetadas, shutdown e testes dos adapters com fakes.
+
+A verificação final cobre `go test ./...`, `go build ./...`, `go vet ./...`, `go generate ./...`, `go mod tidy` e `make arch-check` (inclusive falha provocada por import proibido artificial). Decisões e convenção: [decisions.md](decisions.md) e [../constitution.md](../constitution.md).
+
 ## Suposições
 
-- A decisão sobre a origem do contrato de eventos será tomada na Fase 0 e registrada neste diretório.
+- A decisão sobre a origem do contrato de eventos foi tomada na Fase 0 e registrada em [decisions.md](decisions.md): `Event`/`Type` no domínio do core, sem dependência de outro módulo.
 - Clientes AWS e conexões MySQL são seguros para reutilização concorrente; confirmar antes da composição compartilhada.
 - O contrato externo atual é o correto; correções viram specs separadas.
 - Este repo é um módulo Go independente (`go.mod` próprio), sem dependência de tipos internos de `balances-api`.

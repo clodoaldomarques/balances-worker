@@ -4,7 +4,7 @@
 
 **Entrada**: [spec.md](spec.md) deste diretório e a estrutura atual deste repo.
 
-**Nota**: este plano descreve trabalho **a executar** neste repo. `[x]` só deve ser usado após a implementação real. Todo o conteúdo necessário está aqui e nos arquivos vizinhos deste diretório.
+**Nota**: plano executado em 2026-11-22. Fases 0, 1, 2, 3 e 5 concluídas; Fase 4 permanece diferida. Os marcos estão em `tasks.md`, as decisões em `decisions.md` e a convenção adotada em [`../constitution.md`](../constitution.md).
 
 ## Resumo
 
@@ -88,7 +88,7 @@ scripts/check-architecture.sh            # guarda de imports
 | `internal/worker/domain/daily/service.go` | `internal/core/daily/application/service.go` | `service_test.go` acompanha |
 | `internal/worker/domain/daily/interfaces.go` | `internal/core/daily/ports/outbound.go` | Ajustar `go:generate`; criar `inbound.go` com `ProcessBalanceEventUseCase` |
 | `internal/worker/domain/daily/mock.go` | `internal/core/daily/ports/mock.go` | Regenerar com `go.uber.org/mock` |
-| `internal/worker/application/consumer/interfaces.go` | Ver decisão da Fase 0 | `Queue` vira `BalanceEventQueue`; sem import de módulo externo |
+| `internal/worker/application/consumer/interfaces.go` | `internal/core/daily/ports/inbound.go` | `Queue` virou `BalanceEventQueue`; sem import de módulo externo |
 | `internal/worker/infra/sqs` | `internal/adapters/inbound/sqs` | Fim do import de `internal/shared/domain/events` |
 | `internal/worker/infra/database/mysqldb` | `internal/adapters/outbound/mysql` | Conexão injetada pela raiz |
 | `internal/worker/infra/rest/server` | `internal/adapters/inbound/http/server` | `server.New()` passa a receber `HealthChecker` |

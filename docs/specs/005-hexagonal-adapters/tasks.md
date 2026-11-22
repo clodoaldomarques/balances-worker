@@ -8,6 +8,8 @@
 
 **Bloqueio prévio**: o repo não compila hoje. `internal/worker/application/consumer/service.go`/`interfaces.go` importam `infra/mysqldb`, `infra/sqs` e `balances-api/internal/shared/domain/events`; `infra/sqs/service.go` importa `internal/shared/domain/events`, que não existe; `infra/sqs/config.go` importa `balances-api/config`; `mock.go` usa `golang/mock/gomock` fora do `go.mod`; `core-sdk`/AWS SDK têm versões ou `go.sum` inconsistentes. `cmd/` está vazio. Corrigir isso é pré-requisito para a Fase 1.
 
+**Estado**: Fases 0, 1, 2, 3 e 5 concluídas em 2026-11-22; Fase 4 permanece diferida (fora dos critérios de sucesso).
+
 **Convenção**: `[ ]` = a fazer; `[x]` = concluído **no código**. Nenhuma tarefa das Fases 1-5 pode ser marcada antes de `go build ./...` passar.
 
 **IDs**: `T001`-`T031` são os marcos comuns da família, adaptados ao escopo deste repo; `BW-001`-`BW-024` são os passos concretos que os implementam aqui.
@@ -93,13 +95,13 @@
 
 ## Fase 5: Documentação e verificação
 
-- [ ] T027 [P] Registrar a regra de dependência via portas na documentação de arquitetura deste repo e atualizar versão/data
-- [ ] T028 [P] Atualizar `docs/specs/README.md` e a documentação afetada com os novos caminhos
-- [ ] T029 [P] Registrar a convenção arquitetural neste repo
-- [ ] T030 Rodar `go test ./...`, `go build ./...`, `go vet ./...`, `make arch-check`
-- [ ] T031 Conferir o cálculo de saldo diário e o contrato de eventos; validar SC-001 a SC-007 aplicáveis
-- [ ] BW-023 Registrar neste diretório a decisão sobre o contrato de eventos e a convenção hexagonal
-- [ ] BW-024 Rodar `go test ./...`, `go build ./...`, `go vet ./...`, `make arch-check`
+- [x] T027 [P] Registrar a regra de dependência via portas na documentação de arquitetura deste repo e atualizar versão/data
+- [x] T028 [P] Atualizar `docs/specs/README.md` e a documentação afetada com os novos caminhos
+- [x] T029 [P] Registrar a convenção arquitetural neste repo
+- [x] T030 Rodar `go test ./...`, `go build ./...`, `go vet ./...`, `make arch-check`
+- [x] T031 Conferir o cálculo de saldo diário e o contrato de eventos; validar SC-001 a SC-007 aplicáveis
+- [x] BW-023 Registrar neste diretório a decisão sobre o contrato de eventos e a convenção hexagonal
+- [x] BW-024 Rodar `go test ./...`, `go build ./...`, `go vet ./...`, `make arch-check`
 
 ## Dependências e Ordem de Execução
 

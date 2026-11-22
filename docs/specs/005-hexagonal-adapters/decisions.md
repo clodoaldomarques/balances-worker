@@ -44,3 +44,17 @@ O adapter SQS continua lendo o corpo `{"Message": "<json do envelope>"}` em duas
 ## Comportamento congelado
 
 Nenhum bug documentado nas specs `001`-`004` é corrigido aqui, em especial: parâmetros `maxMessages`/`waitTime` não aplicados no `ReceiveMessage`, uso de `context.Background()` no loop, exclusão de mensagens com falha de processamento e `event_type` desconhecido sem validação. O mesmo vale para o Dockerfile (copia `cmd/worker/main.go`, inexistente) e para os stubs de `RetrieveBalanceByPeriod`/`RetrieveBalanceByDate`.
+
+## Convenção adotada (BW-023)
+
+A regra de dependência via portas, a composição centralizada e os desvios desta spec estão registrados em [`../constitution.md`](../constitution.md). Resumo:
+
+- `internal/core/daily/domain`: `Balance`, `Event`, `Type` e payloads;
+- `internal/core/daily/application`: caso de uso (`Service.Process`) e regras de saldo;
+- `internal/core/daily/ports`: `ProcessBalanceEventUseCase`, `BalanceEventQueue`, `DailyBalanceRepository`, `HealthChecker` e mocks gerados;
+- `internal/adapters/inbound/sqs`: consumer e handler da fila;
+- `internal/adapters/inbound/http/server`: endpoint de health;
+- `internal/adapters/outbound/mysql`: repositório e health do MySQL;
+- `cmd/main.go`: raiz de composição única.
+
+`T017` é declarado concluído como **não aplicável**: o único endpoint HTTP não retorna erros de domínio, então não há mapeamento a centralizar.

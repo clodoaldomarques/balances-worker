@@ -1,40 +1,58 @@
-# Constitution — balances-worker
+# Convenção Arquitetural — `balances-worker`
 
-> Princípios extraídos da implementação atual (commit `699bbe8`, com WIP registrado no [README](README.md)). Servem para julgar mudanças futuras e manter as specs coerentes. A spec 005 reescreve explicitamente o princípio I; os demais permanecem como restrição de comportamento.
+**Versão**: 1.0 | **Data**: 2026-11-22 | **Origem**: spec `005-hexagonal-adapters`
 
-## I. Separação em camadas
+## Regra de dependência
 
-`internal/worker/domain/daily` contém entidades, eventos e regra de cálculo; `internal/worker/application/consumer` orquestra o consumo; `internal/worker/infra/{sqs,database,rest}` contém os adapters. **Desvio AS-IS**: o consumer chama `sqs.New` e `mysqldb.NewRepository`, invertendo a dependência `application → infra`. A spec 005 substitui este princípio por "regra de dependência via portas".
+O código de negócio vive em `internal/core/daily/**` e **não depende** de adaptadores, infraestrutura, SDK de nuvem, Echo, `config` nem de `database/sql`.
 
-## II. O domínio valida, a interface transporta
+A dependência aponta sempre **do adaptador para o core**:
 
-A conversão de `event_data` para `Balance` e o cálculo `total_limit + available`, `savings`, `blocked` ficam em `domain/daily/events.go`. O adapter SQS apenas desserializa o envelope e o JSON; o consumer apenas despacha por `event_type`. DTOs de transporte não devem conter regra de saldo.
+```text
+cmd/main.go (composition root)
+        │
+        ├── internal/adapters/inbound/sqs        ──► ports.BalanceEventQueue
+        │                                        ──► ports.ProcessBalanceEventUseCase
+        │                                        ──► ports.HealthChecker
+        │
+        ├── internal/adapters/inbound/http/server ──► ports.HealthChecker
+        │
+        └── internal/adapters/outbound/mysql     ──► ports.DailyBalanceRepository
+                                                  ──► ports.HealthChecker
 
-## III. Configuração por ambiente, com singleton explícito
+internal/core/daily/application ──► ports + domain
+internal/core/daily/ports       ──► domain
+internal/core/daily/domain      ──► (somente bibliotecas de domínio)
+```
 
-`config.New()` usa `sync.Once`: a primeira chamada fixa os valores lidos do ambiente e as opções `With...` mutam a instância compartilhada. Nenhum valor de infraestrutura deve ser embutido no binário. Em testes, isolar ou evitar a mutação do singleton.
+## Portas
 
-## IV. Observabilidade é parte do request
+| Porta | Tipo | Definição |
+|---|---|---|
+| `ProcessBalanceEventUseCase` | entrada | `internal/core/daily/ports/inbound.go` |
+| `BalanceEventQueue` | entrada | `internal/core/daily/ports/inbound.go` |
+| `DailyBalanceRepository` | saída | `internal/core/daily/ports/outbound.go` |
+| `HealthChecker` | saída | `internal/core/daily/ports/outbound.go` |
 
-**Desvio AS-IS**: há apenas logs estruturados via logger do `core-sdk` (`Error`, `Info`, `Fatal`) com `logger.Fields`. Não há correlation id, spans, métricas, middlewares Echo nem inicialização de telemetria. A especificação atual registra o desvio; a spec 005 mantém `tracer`/`logger` no core por enquanto.
+`Event`, `Type` e os payloads de conta permanecem no domínio: são contrato de negócio, não DTO de adaptador. O adaptador SQS apenas converte o corpo da mensagem no envelope e dirige o caso de uso; o despacho e o cálculo vivem no core.
 
-## V. Consultas são desenhadas no modelo de dados
+## Composição
 
-As quatro consultas MySQL (`INSERT_BALANCE`, `UPDATE_BALANCE`, `SELECT_LAST_BALANCE`, `SELECT_BALANCES_BY_PERIOD`) são literais em `infra/database/mysqldb/service.go` e refletem a tabela lógica `daily_balances` (`date`, `account_id`, `org_id`, `balances`, `version`). Toda mudança de consulta exige atualizar a spec 001 e `platform.md`.
+`cmd/main.go` é o único lugar que conhece adapters concretos e `config`. Ele cria config, cliente SQS, conexão MySQL, repositório, caso de uso, consumer e servidor uma única vez, injetando as dependências. No shutdown, fecha o pool MySQL e o adapter SQS. Nenhum adapter chama `config.New()` nem constrói outros adapters.
 
-## VI. Testes unitários determinísticos
+## Validação
 
-A intenção é testar a regra de saldo com mock de repositório (`service_test.go`, `go:generate mockgen`). **Desvio AS-IS**: o baseline não compila — `mock.go` usa `github.com/golang/mock/gomock` ausente do `go.mod` e há imports de pacotes inexistentes. Nenhum teste pode depender de MySQL, LocalStack ou rede.
+| Comando | Objetivo |
+|---|---|
+| `make arch-check` | falha com arquivo e linha se o core importar pacotes proibidos ou se houver composição fora de `cmd/` e dos adapters |
+| `go test ./...` | suíte de domínio/caso de uso, contrato com fake in-memory, consumer SQS e health HTTP com fakes |
+| `go build ./...` / `go vet ./...` | compilação e análise estática |
+| `go generate ./internal/core/daily/...` | regenera os mocks ao lado das portas |
 
-## VII. Infraestrutura como código
+## Desvios registrados
 
-`scripts/docker/Dockerfile` é o único recurso de build versionado. `scripts/k8s/`, `scripts/sql/` e `scripts/terraform/` existem, mas estão **vazios**; não há Makefile, Compose, CI ou `.env.example`. Toda mudança de deploy ou provisionamento deve atualizar a spec 003.
-
-## Governança
-
-- Mudanças no despacho de eventos, no cálculo de saldo ou nas consultas exigem atualização da spec 001.
-- Mudanças na rota HTTP ou na resposta de health exigem atualização da spec 002.
-- Mudanças em `config`, `go.mod`, Dockerfile ou infraestrutura exigem atualização da spec 003 e de `platform.md`.
-- Mudanças em logs, correlação ou ciclo de vida exigem atualização da spec 004.
-- Mudanças nos princípios I-VII exigem revisão explícita deste documento antes do código.
-- A spec 005 é a única autorizada a prescrever mudança estrutural (portas e adapters); ela não altera regras de negócio.
+- `logger` permanece dentro do caso de uso nesta spec; decorators nas bordas são Fase 4.
+- Comportamentos congelados das specs `001`-`004` não foram corrigidos: `context.Background()` no loop, parâmetros `maxMessages`/`waitTime` não aplicados no `ReceiveMessage`, exclusão de mensagens com falha de processamento, `event_type` desconhecido sem validação e stubs de consulta por período.
+- `T017` (mapeamento de erros de domínio para HTTP) é não aplicável: o único endpoint do worker sempre responde `200` com o mesmo payload, e não expõe erros de domínio.
+- O `Dockerfile` continua copiando `cmd/worker/main.go` (caminho histórico inexistente); a correção de imagem fica fora desta spec, conforme o congelamento de bugs documentados.
+- Os envelope e payloads de eventos, as consultas MySQL e o contrato HTTP permanecem inalterados.

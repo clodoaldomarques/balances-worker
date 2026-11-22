@@ -2,6 +2,8 @@
 
 Documento de apoio às specs, derivado de `go.mod`, `go.sum`, `config/config.go`, `README.md`, `scripts/docker/Dockerfile`, `cmd/`, `scripts/` e do módulo `core-sdk v0.5.12` em cache.
 
+> **Escopo**: retrata o **baseline** `699bbe8`. O estado após a spec 005 está resumido em [Estado atual](#estado-atual-spec-005), na [convenção arquitetural](constitution.md) e na [spec 005](005-hexagonal-adapters/spec.md#implementação).
+
 ## Stack
 
 | Item | Versão/configuração |
@@ -54,7 +56,7 @@ O produtor é `balances-api` (`internal/domain/accounts/events.go`, `internal/in
 }
 ```
 
-`internal/worker/infra/sqs/service.go` espera o corpo da mensagem SQS como um envelope com a chave `Message` (string) contendo esse JSON; o mapeamento é feito em duas etapas (`json.Unmarshal` para `map[string]string`, depois para `events.Event`). Os tipos `events.Event` e `events.Type` **não existem** neste repo nem no módulo `balances-api` fixado — ver spec 001 (OBS-01).
+`internal/worker/infra/sqs/service.go` espera o corpo da mensagem SQS como um envelope com a chave `Message` (string) contendo esse JSON; o mapeamento é feito em duas etapas (`json.Unmarshal` para `map[string]string`, depois para `events.Event`). No baseline, os tipos `events.Event` e `events.Type` **não existem** neste repo nem no módulo `balances-api` fixado — ver spec 001 (OBS-01). Na spec 005 eles foram definidos no domínio do core (`internal/core/daily/domain/events.go`).
 
 Payloads em `internal/worker/domain/daily/events.go`:
 
@@ -103,7 +105,7 @@ go vet ./...     # herda os erros de compilação
 go generate ./...  # requer mockgen (github.com/golang/mock) disponível
 ```
 
-Erros observados no baseline (working tree atual):
+Erros observados no baseline (antes da spec 005):
 
 - `no required module provides package .../balances-api/internal/shared/domain/events`
 - `no required module provides package .../balances-worker/internal/shared/domain/events`
@@ -113,3 +115,12 @@ Erros observados no baseline (working tree atual):
 - `missing go.sum entry` para `aws-sdk-go-v2/aws`, `service/sqs`, `service/sqs/types` e `aws-sdk-go-v2/config`
 
 Não há Docker Compose, LocalStack ou MySQL exigidos pelos testes unitários — a suíte pretendida é determinística por mock, mas ainda não executa.
+
+## Estado atual (spec 005)
+
+- `core-sdk v0.8.8`, com `pkg/zap/logger`; `go.mod` inclui AWS SDK v2, `google/uuid`, `testify` e `go.uber.org/mock`.
+- `Event`/`Type` vivem em `internal/core/daily/domain/events.go`; o envelope e os payloads são equivalentes aos do baseline.
+- Layout hexagonal: `internal/core/daily/{domain,application,ports}` e `internal/adapters/{inbound,outbound}`; `cmd/main.go` compõe e fecha as dependências.
+- Mocks regenerados ao lado das portas; suíte com fakes in-memory, consumer SQS e health HTTP sem AWS/MySQL.
+- `Makefile` com `arch-check` e `verify`; `go build ./...`, `go test ./...`, `go vet ./...` e `make arch-check` passam.
+- Bugs do baseline permanecem congelados (inclusive o `COPY cmd/worker/main.go` do Dockerfile); ver [decisions.md](005-hexagonal-adapters/decisions.md) e [constitution.md](constitution.md).

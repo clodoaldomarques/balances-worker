@@ -1,50 +1,71 @@
 # Especificações do Balances Worker
 
-Specs geradas por **engenharia reversa** do código em `main` (baseline `699bbe8`, "inicializando o worker"). Elas descrevem o comportamento **atual**, não um estado desejado — com exceção da spec 005, que é prescritiva.
+Specs geradas por **engenharia reversa** do código em `main` (baseline `699bbe8`, "inicializando o worker"). As specs `001`-`004` descrevem o comportamento **atual do baseline**; a `005` é prescritiva e foi **implementada em 2026-11-22** (Fases 0, 1, 2, 3 e 5; Fase 4 diferida).
 
-> **Commit de referência**: `699bbe8` (`inicializando o worker`). Histórico: `00cc7f6` (README), `c755cc6` (go.mod), `c143f56` (configuração inicial — todo o código-fonte), `614744c` (README), `699bbe8` (go.mod/go.sum e ajustes de imports).
->
-> **Working tree**: `git diff` mostra cinco arquivos com o import do logger trocado de `core-sdk/pkg/logger` para `core-sdk/pkg/zap/logger`. Essa alteração é **WIP da spec 005** e está registrada nas specs como divergência, não como comportamento estável do baseline.
+> **Commit de referência do baseline**: `699bbe8`. A spec 005 foi executada na branch `005-hexagonal-adapters`, em quatro commits de fase (`d0f4f9b`, `8cbc249`, `7bda8b6`, `ee49622`). O import do logger `core-sdk/pkg/zap/logger`, antes WIP, está versionado no primeiro desses commits.
 
 ## Estrutura
 
 | Arquivo | Conteúdo |
 |---|---|
-| `constitution.md` | Princípios extraídos da forma como o projeto é implementado; é o mesmo conjunto de IDs usado no gate da spec 005 |
-| `platform.md` | Contexto técnico: stack, variáveis de ambiente, contrato de eventos, MySQL, Dockerfile e verificação |
-| `001-processamento-de-eventos/` | Consumo SQS, despacho por `event_type`, cálculo do saldo diário e persistência MySQL |
-| `002-api-de-health/` | Única rota HTTP `GET /` e suas lacunas de prontidão |
-| `003-configuracao-e-infraestrutura/` | Env, singleton de config, Dockerfile, diretórios de infra, dependências e comandos |
-| `004-observabilidade-e-shutdown/` | Logs estruturados, ausência de correlação/spans e ciclo de vida incompleto |
-| `005-hexagonal-adapters/` | **Prescritiva**: migração para `core`/`adapters`, com os IDs canônicos da família ledger/balances |
+| `constitution.md` | Regra de dependência hexagonal adotada, portas, composição e desvios registrados. |
+| `platform.md` | Contexto técnico: stack, variáveis de ambiente, contrato de eventos, MySQL, Dockerfile e verificação. |
+| `001-processamento-de-eventos/` | Consumo SQS, despacho por `event_type`, cálculo do saldo diário e persistência MySQL. |
+| `002-api-de-health/` | Única rota HTTP `GET /` e suas lacunas de prontidão. |
+| `003-configuracao-e-infraestrutura/` | Env, singleton de config, Dockerfile, diretórios de infra, dependências e comandos. |
+| `004-observabilidade-e-shutdown/` | Logs estruturados, ausência de correlação/spans e ciclo de vida incompleto. |
+| `005-hexagonal-adapters/` | Spec prescritiva executada: `spec.md`, `plan.md`, `tasks.md` e `decisions.md`. Layout vigente: `internal/core/**` e `internal/adapters/**`. |
 
-As specs `001`-`004` são espelhos do código; a `005` descreve um estado desejado e ainda não implementado. Ela usa os mesmos identificadores `US1`-`US5`, `FR-001`..`FR-014` e `SC-001`..`SC-007` dos demais repos da família para permitir rastreabilidade cruzada.
+As specs `001`-`004` mantêm os caminhos históricos como evidência `AS-IS`. Para o layout vigente, use a tabela abaixo, a spec 005 e a [`constitution.md`](constitution.md).
 
 Cada funcionalidade segue o formato Spec Kit:
 
 - `spec.md` — cenários de usuário, requisitos funcionais (FR), entidades e critérios de sucesso (SC).
-- `plan.md` — decisões técnicas já presentes no código, estrutura de arquivos e complexidade conhecida.
-- `tasks.md` — sequência de implementação/reconstrução, com marcos verificáveis.
+- `plan.md` — decisões técnicas, estrutura de arquivos e riscos.
+- `tasks.md` — sequência de implementação, com marcos verificáveis.
 
 ## Convenção das tarefas
 
-- `[x]` = comportamento **já implementado** e localizado no commit de referência.
-- `[ ]` = lacuna identificada na engenharia reversa (bug, stub, teste ausente ou comportamento divergente).
+- `[x]` = implementado e verificável no código.
+- `[ ]` = trabalho diferido (atualmente apenas a Fase 4 da spec 005).
+- `USn` vincula a tarefa a uma história de usuário; `Tnnn` é o marco sequencial; `BW-nnn` é a evidência concreta neste repo.
+- `FR-nnn` são requisitos funcionais e `SC-nnn`, critérios de sucesso. A numeração **reinicia em cada spec**; apenas a 005 usa os IDs canônicos da família.
+- `AS-IS` identifica comportamento verificado no código em `699bbe8`; desvios e bugs conhecidos são registrados como **comportamento atual congelado**, não corrigidos nestas specs.
 
-Os identificadores `US`, `FR`, `SC` e `T` seguem a nomenclatura do Spec Kit. Os IDs locais da engenharia reversa (`BR-xx`, `OBS-xx`, `IR-xx`, `NFR-xx`) foram preservados entre parênteses em cada requisito e continuam válidos para rastreabilidade. `AS-IS` identifica comportamento verificado no código; `INFERIDO`, intenção deduzida dele.
+## Migração para o layout hexagonal
+
+| Caminho histórico (`699bbe8`) | Caminho atual (spec 005) |
+|---|---|
+| `internal/worker/domain/daily/{balance,events}.go` | `internal/core/daily/domain/` |
+| `internal/worker/domain/daily/service.go` | `internal/core/daily/application/service.go` |
+| `internal/worker/domain/daily/interfaces.go` | `internal/core/daily/ports/outbound.go` |
+| `internal/worker/domain/daily/mock.go` | `internal/core/daily/ports/mock.go` |
+| `internal/worker/application/consumer/interfaces.go` | `internal/core/daily/ports/inbound.go` |
+| `internal/worker/application/consumer/service.go` | `internal/adapters/inbound/sqs/consumer.go` |
+| `internal/worker/infra/sqs/` | `internal/adapters/inbound/sqs/` |
+| `internal/worker/infra/database/mysqldb/` | `internal/adapters/outbound/mysql/` |
+| `internal/worker/infra/rest/server/` | `internal/adapters/inbound/http/server/` |
+| `cmd/` (vazio) | `cmd/main.go` |
 
 ## Rastreabilidade código → spec
 
 | Código-fonte | Spec |
 |---|---|
-| `internal/worker/infra/sqs/{service,config}.go`, `internal/worker/application/consumer/` | 001 (consumo e despacho), 004 (logs) |
-| `internal/worker/domain/daily/{events,balance,service,interfaces}.go` | 001 (regra de saldo diário) |
-| `internal/worker/infra/database/mysqldb/` | 001 (persistência), 004 (logs), 003 (conexão) |
-| `internal/worker/infra/rest/server/server.go` | 002 |
+| `internal/adapters/inbound/sqs/{service,config,consumer}.go`, `internal/core/daily/application/service.go` | 001 (consumo e despacho), 004 (logs) |
+| `internal/core/daily/domain/{events,balance}.go` | 001 (regra de saldo diário) |
+| `internal/adapters/outbound/mysql/` | 001 (persistência), 004 (logs), 003 (conexão) |
+| `internal/adapters/inbound/http/server/server.go` | 002 |
 | `config/config.go` | 003 |
-| `scripts/docker/Dockerfile`, `scripts/{k8s,sql,terraform}/`, `go.mod`, `go.sum` | 003 |
-| `go:generate`, `mock.go`, `service_test.go` | 001, 003 |
+| `scripts/docker/Dockerfile`, `scripts/{k8s,sql,terraform}/`, `go.mod`, `go.sum`, `Makefile` | 003, 005 |
+| `go:generate`, `internal/core/daily/ports/mock.go`, `*_test.go` | 001, 003, 005 |
 
-## Estado verificável do baseline
+## Estado verificável
 
-`go build ./...` e `go test ./...` **falham** no estado atual. As causas estão inventariadas em `003-configuracao-e-infraestrutura/spec.md` e `005-hexagonal-adapters/spec.md` (Fase 0): imports de pacotes de eventos inexistentes, `balances-api/config`, `golang/mock/gomock` e `core-sdk/pkg/zap/logger` fora do módulo fixado, além de entradas `go.sum` ausentes para a AWS SDK. As specs 001-004 documentam o código **como escrito**; o reparo pertence à spec 005.
+`go build ./...`, `go test ./...`, `go vet ./...` e `make arch-check` passam. A guarda arquitetural falha com arquivo e linha quando um import proibido é introduzido artificialmente (SC-007). Detalhes das verificações em [`005-hexagonal-adapters/spec.md`](005-hexagonal-adapters/spec.md#implementação).
+
+## Uso para estudo
+
+1. Comece pela `001` para entender as regras financeiras e o caminho SQS → saldo diário.
+2. Siga para a `002`, `003` e `004` para ver HTTP, infraestrutura e observabilidade do baseline.
+3. Leia a `005` para ver a migração hexagonal executada e a regra de dependência via portas.
+4. Consulte a [`constitution.md`](constitution.md), o [`platform.md`](platform.md) e [`005-hexagonal-adapters/decisions.md`](005-hexagonal-adapters/decisions.md) para o estado atual do código e as decisões.
