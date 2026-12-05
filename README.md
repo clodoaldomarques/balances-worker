@@ -218,18 +218,36 @@ go build ./...
 ### Run
 
 ```bash
-go run ./...
+cp .env.example .env
+make run
 ```
 
-## Docker
+## Docker Compose
 
-Docker resources are available under:
+The worker and its local dependencies can be started with Docker Compose:
 
-```text
-scripts/docker/
+```bash
+cp .env.example .env
+make up
 ```
 
-Build the application using the project's Docker configuration.
+This starts MySQL, LocalStack (SQS queue + DLQ, SNS topic and subscription) and the worker:
+
+| Service | URL |
+|---|---|
+| Balances Worker | http://localhost:5000 |
+| MySQL | localhost:3306 |
+| LocalStack | http://localhost:4566 |
+
+The queue and topic are provisioned by `scripts/docker/localstack/init.sh` through the LocalStack `ready.d` hook, and the schema by `scripts/sql/init.sql`, so Docker mode does not need Terraform.
+
+To simulate an event published by the API:
+
+```bash
+make send-event
+```
+
+The worker consumes the message from `balances-sqs-queue` and writes the daily balance to MySQL. Use `make down` to stop everything and delete the volumes.
 
 ## Design Principles
 

@@ -1,0 +1,89 @@
+services:
+  # ==================== LOCALSTACK ====================
+  localstack:
+    image: localstack/localstack:3.7.0
+    container_name: localstack
+    ports:
+      - "4566:4566"
+    environment:
+      SERVICES: sns,sqs
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      LS_LOG: warn
+    volumes:
+      - localstack-storage:/var/lib/localstack
+      - ./scripts/docker/localstack:/etc/localstack/init/ready.d:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4566/_localstack/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  # ==================== MYSQL ====================
+  mysql:
+    image: mysql:8.0
+    container_name: mysql
+    restart: unless-stopped
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_USER: admin
+      MYSQL_PASSWORD: adminpassword
+      MYSQL_DATABASE: balances
+    volumes:
+      - mysql-storage:/var/lib/mysql
+      - ./scripts/sql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ==================== APLICAÇÃO ====================
+  balances-worker:
+    build:
+      context: .
+      dockerfile: scripts/docker/Dockerfile
+    image: clodoaldomarques/balances-worker:local
+    container_name: balances-worker
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_PORT: "5000"
+      MYSQL_HOST: "mysql"
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: "balances"
+      MYSQL_USER: "admin"
+      MYSQL_PASSWORD: "adminpassword"
+      AWS_ADDRESS: "http://localstack:4566"
+      AWS_REGION: "us-east-1"
+      AWS_ACCESS_KEY_ID: "test"
+      AWS_SECRET_ACCESS_KEY: "test"
+      BALANCES_SQS_QUEUE: "http://localstack:4566/000000000000/balances-sqs-queue"
+    ports:
+      - "5000:5000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      localstack:
+        condition: service_healthy
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://localhost:5000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+# ==================== VOLUMES ====================
+volumes:
+  localstack-storage:
+    name: localstack-storage
+  mysql-storage:
+    name: mysql-storage
