@@ -46,6 +46,7 @@ jobs:
     name: Build image
     needs: test
     runs-on: ubuntu-latest
+    environment: DockerHub
     timeout-minutes: 25
     env:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
