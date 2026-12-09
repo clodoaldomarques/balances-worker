@@ -15,6 +15,7 @@ Specs geradas por **engenharia reversa** do código em `main` (baseline `699bbe8
 | `003-configuracao-e-infraestrutura/` | Env, singleton de config, Dockerfile, diretórios de infra, dependências e comandos. |
 | `004-observabilidade-e-shutdown/` | Logs estruturados, ausência de correlação/spans e ciclo de vida incompleto. |
 | `005-hexagonal-adapters/` | Spec prescritiva executada: `spec.md`, `plan.md`, `tasks.md` e `decisions.md`. Layout vigente: `internal/core/**` e `internal/adapters/**`. |
+| [`api/openapi.yaml`](../../api/openapi.yaml) | Contrato HTTP de health (`GET /`) |
 
 As specs `001`-`004` mantêm os caminhos históricos como evidência `AS-IS`. Para o layout vigente, use a tabela abaixo, a spec 005 e a [`constitution.md`](constitution.md).
 

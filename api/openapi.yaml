@@ -1,0 +1,44 @@
+openapi: 3.1.0
+info:
+  title: Balances Worker (health)
+  version: 1.0.0-as-is
+  summary: Probe HTTP do consumidor SQS de lançamentos diários.
+  description: >-
+    O balances-worker não expõe API de negócio: consome lançamentos do SQS e
+    atualiza o saldo diário no MySQL. Este contrato cobre apenas a rota de health
+    usada pelos probes do Kubernetes e pelo docker-compose. A rota não passa
+    pelo Kong.
+  contact:
+    name: Clodoaldo Marques
+    url: https://github.com/clodoaldomarques/balances-worker
+servers:
+  - url: http://localhost:5000
+    description: Serviço direto (make run / docker-compose)
+tags:
+  - name: health
+    description: Verificação de disponibilidade
+paths:
+  /:
+    get:
+      tags:
+        - health
+      operationId: healthCheck
+      summary: Verifica se o processo está ativo
+      description: >-
+        Executa o health checker injetado, mas ignora o resultado: o endpoint
+        sempre responde 200. A limitação é registrada na spec 002; o contrato
+        atual é congelado como está.
+      security: []
+      responses:
+        '200':
+          description: Processo ativo
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: string
+                    example: Server is up and running
