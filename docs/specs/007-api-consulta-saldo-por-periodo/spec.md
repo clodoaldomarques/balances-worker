@@ -6,6 +6,8 @@
 
 **Status**: Implementada em 2026-12-10 e ampliada com a semente anterior ao período — especificação **prescritiva**
 
+**Release**: `v1.1.0` (2026-12-10) — série contínua com preenchimento de lacunas e saldo anterior como semente.
+
 **Entrada**: [spec 006](../006-consulta-saldo-por-periodo/spec.md), [spec 002](../002-api-de-health/spec.md) e a decisão de CQRS registrada nesta spec
 
 > **Escopo**: adicionar um adaptador HTTP de entrada para `RetrieveBalanceByPeriodUseCase`. A projeção SQS, o caminho de escrita, o schema MySQL e o endpoint de health permanecem inalterados.

@@ -340,7 +340,7 @@ The Kong route is secured with the `jwt` plugin and the `request-transformer` pl
 
 ## Versioning
 
-This repository follows Semantic Versioning. The first public release is `v1.0.0`; tag pushes build and publish the image `clodoaldomarques/balances-worker:<version>`. The OpenAPI contract in `api/openapi.yaml` uses the same version.
+This repository follows Semantic Versioning. The first public release was `v1.0.0`; the current release is `v1.1.0`, which adds the continuous balance series (gap filling and carry-over from the last balance before the period). Tag pushes build and publish the image `clodoaldomarques/balances-worker:<version>`. The OpenAPI contract in `api/openapi.yaml` uses the same version.
 
 ## Design Principles
 

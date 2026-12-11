@@ -52,6 +52,7 @@
 - [x] T027 [US1] Manter `[]` apenas quando não há semente nem registro no período
 - [x] T028 [US1] Testar semente com lacunas internas, período sem registros internos, ausência de semente e erro na busca
 - [x] T029 [P] Atualizar spec, plano, tarefas, README, `platform.md` e OpenAPI
+- [x] T030 Publicar a release `v1.1.0` com OpenAPI `1.1.0` e imagem versionada
 
 ## Checkpoint
 

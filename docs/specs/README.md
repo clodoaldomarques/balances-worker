@@ -1,6 +1,6 @@
 # Especificações do Balances Worker
 
-Specs geradas por **engenharia reversa** do código em `main` (baseline `699bbe8`, "inicializando o worker"). As specs `001`-`004` descrevem o comportamento **atual do baseline**; a `005` é prescritiva e foi **implementada em 2026-11-22** (Fases 0, 1, 2, 3 e 5; Fase 4 diferida); a `006` implementa a consulta de saldo por período, a `007` expõe essa consulta via HTTP e a `008` adiciona autenticação por tenant, publicação no Kong e a release `v1.0.0`, todas em **2026-12-10**.
+Specs geradas por **engenharia reversa** do código em `main` (baseline `699bbe8`, "inicializando o worker"). As specs `001`-`004` descrevem o comportamento **atual do baseline**; a `005` é prescritiva e foi **implementada em 2026-11-22** (Fases 0, 1, 2, 3 e 5; Fase 4 diferida); a `006` implementa a consulta de saldo por período, a `007` expõe essa consulta via HTTP e a `008` adiciona autenticação por tenant, publicação no Kong e a release `v1.0.0`, todas em **2026-12-10**. A `007` evoluiu para a release `v1.1.0`, com série contínua e saldo anterior como semente.
 
 > **Commit de referência do baseline**: `699bbe8`. A spec 005 foi executada na branch `005-hexagonal-adapters`, em quatro commits de fase (`d0f4f9b`, `8cbc249`, `7bda8b6`, `ee49622`). O import do logger `core-sdk/pkg/zap/logger`, antes WIP, está versionado no primeiro desses commits.
 
