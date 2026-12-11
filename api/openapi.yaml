@@ -113,24 +113,36 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: ERR0002
+                error: from must be in YYYY-MM-DD format
         '401':
           description: Header `x-tenant` ausente.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: ERR0004
+                error: missing tenant
         '403':
           description: Tenant não corresponde ao recurso acessado.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: ERR0005
+                error: tenant mismatch
         '500':
           description: Erro inesperado ao consultar o read model.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: ERR0003
+                error: internal server error
 components:
   securitySchemes:
     bearerAuth:
