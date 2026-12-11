@@ -2,7 +2,7 @@
 
 Documento de apoio às specs, derivado de `go.mod`, `go.sum`, `config/config.go`, `README.md`, `scripts/docker/Dockerfile`, `cmd/`, `scripts/` e do módulo `core-sdk v0.5.12` em cache.
 
-> **Escopo**: retrata o **baseline** `699bbe8`. O estado após a spec 005 está resumido em [Estado atual](#estado-atual-spec-005), na [convenção arquitetural](constitution.md) e na [spec 005](005-hexagonal-adapters/spec.md#implementação).
+> **Escopo**: retrata o **baseline** `699bbe8`. O estado após as specs 005–008 está resumido em [Estado atual](#estado-atual-specs-005008), na [convenção arquitetural](constitution.md) e na [spec 005](005-hexagonal-adapters/spec.md#implementação).
 
 ## Stack
 
@@ -116,7 +116,7 @@ Erros observados no baseline (antes da spec 005):
 
 Não há Docker Compose, LocalStack ou MySQL exigidos pelos testes unitários — a suíte pretendida é determinística por mock, mas ainda não executa.
 
-## Estado atual (specs 005–007)
+## Estado atual (specs 005–008)
 
 - `core-sdk v0.8.8`, com `pkg/zap/logger`; `go.mod` inclui AWS SDK v2, `google/uuid`, `testify` e `go.uber.org/mock`.
 - `Event`/`Type` vivem em `internal/core/daily/domain/events.go`; o envelope e os payloads são equivalentes aos do baseline.
@@ -125,4 +125,5 @@ Não há Docker Compose, LocalStack ou MySQL exigidos pelos testes unitários �
 - `Makefile` com `arch-check` e `verify`; `go build ./...`, `go test ./...`, `go vet ./...` e `make arch-check` passam.
 - A spec 006 implementa a consulta por período: `RetrieveBalanceByPeriodUseCase` no core, `Service.RetrieveBalanceByPeriod` (antes `RetrieveBalanceByDate`) e `Repository.RetrieveBalanceByPeriod` com `QueryContext`; testes com fake in-memory e `go-sqlmock`.
 - A spec 007 expõe `GET /v1/balances/daily` no adaptador `internal/adapters/inbound/http/daily`; `server.New` recebe o handler e `cmd/main.go` injeta o mesmo `Service`. O health (`GET /`) permanece inalterado.
+- A spec 008 sobe o `core-sdk` para `v0.9.0` e aplica `auth.InterceptorWithConfig`: o tenant vem de `x-tenant`, a query `org_id` é ignorada e erros de middleware/Echo usam `ERR0004`–`ERR0006`. O Kong publica `/balances-worker`, os manifests ficam em `scripts/k8s/` e a release é `v1.0.0`.
 - Bugs do baseline permanecem congelados (inclusive o `COPY cmd/worker/main.go` do Dockerfile); ver [decisions.md](005-hexagonal-adapters/decisions.md) e [constitution.md](constitution.md).

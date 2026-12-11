@@ -32,8 +32,8 @@ github.com/aws/aws-sdk-go-v2/service/sts v1.45.6 h1:JvExZWabChDM0qJAirQYGfOYo0nd
 github.com/aws/aws-sdk-go-v2/service/sts v1.45.6/go.mod h1:XZcaQkV2cItp6yEkrwljyaPOf22RuX7T43jxap/FOmM=
 github.com/aws/smithy-go v1.27.8 h1:FR0dxZfIlV7Z8eh2iHfIofdunw382XsDV3Mxt9nUvRY=
 github.com/aws/smithy-go v1.27.8/go.mod h1:YE2RhdIuDbA5E5bTdciG9KrW3+TiEONeUWCqxX9i1Fc=
-github.com/clodoaldomarques/core-sdk v0.8.8 h1:3hqCBjln7RExM4NVBPk6UrCfRaJj69MjfbekILYP4Yk=
-github.com/clodoaldomarques/core-sdk v0.8.8/go.mod h1:1+BnpNhIKEt/R8ci+gWkA6SYlwSGWwxtCYhoC+T6u2c=
+github.com/clodoaldomarques/core-sdk v0.9.0 h1:K2nOTsBclBMIjGAMKbagcjTGIYVpfEd6Re0ojdp8J4c=
+github.com/clodoaldomarques/core-sdk v0.9.0/go.mod h1:1+BnpNhIKEt/R8ci+gWkA6SYlwSGWwxtCYhoC+T6u2c=
 github.com/go-sql-driver/mysql v1.10.0 h1:Q+1LV8DkHJvSYAdR83XzuhDaTykuDx0l6fkXxoWCWfw=
 github.com/go-sql-driver/mysql v1.10.0/go.mod h1:M+cqaI7+xxXGG9swrdeUIoPG3Y3KCkF0pZej+SK+nWk=
 github.com/google/uuid v1.6.0 h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=

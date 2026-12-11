@@ -9,6 +9,8 @@
 **Entrada**: [spec 006](../006-consulta-saldo-por-periodo/spec.md), [spec 002](../002-api-de-health/spec.md) e a decisão de CQRS registrada nesta spec
 
 > **Escopo**: adicionar um adaptador HTTP de entrada para `RetrieveBalanceByPeriodUseCase`. A projeção SQS, o caminho de escrita, o schema MySQL e o endpoint de health permanecem inalterados.
+>
+> **Atualização posterior**: a [spec 008](../008-seguranca-e-exposicao-da-api/spec.md) substitui o `org_id` da query pelo tenant confiável (`x-tenant`), publica a rota no Kong e adiciona os manifests Kubernetes. O contrato descrito aqui é o estado intermediário da implementação.
 
 ## Contexto e Motivação
 

@@ -33,6 +33,16 @@ publish: build push
 version:
 	docker images | grep $(worker)
 
+# Aplica os manifests do worker no cluster local. O schema e os secrets são
+# provisionados pelo infra-local; este alvo só registra o worker e o Service.
+apply:
+	kubectl apply -f scripts/k8s/
+
+destroy:
+	kubectl delete -f scripts/k8s/ --ignore-not-found
+
+restart: destroy apply
+
 test:
 	go test ./... -coverprofile cover.out
 	go tool cover -html=cover.out
@@ -65,4 +75,4 @@ verify:
 	go vet ./...
 	$(MAKE) arch-check
 
-.PHONY: docker-up docker-down docker-logs up down logs run build push publish version test send-event
+.PHONY: docker-up docker-down docker-logs up down logs run build push publish version test send-event apply destroy restart

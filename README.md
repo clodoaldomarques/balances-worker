@@ -154,10 +154,18 @@ This model separates event ingestion from report generation and allows processin
 
 ## Query API (read model)
 
-The worker also serves the daily balance read model over HTTP:
+The worker also serves the daily balance read model over HTTP. The route is published by the Kong gateway, which validates the JWT and injects the trusted tenant:
 
 ```http
-GET /v1/balances/daily?account_id=1234&org_id=TN-Test&from=2024-12-01&to=2024-12-05
+GET /balances-worker/v1/balances/daily?account_id=1234&from=2024-12-01&to=2024-12-05
+Authorization: Bearer <jwt>
+```
+
+Direct calls to the worker (Docker Compose or local run) must send the tenant explicitly:
+
+```http
+GET /v1/balances/daily?account_id=1234&from=2024-12-01&to=2024-12-05
+x-tenant: TN-Test
 ```
 
 Example response:
@@ -180,9 +188,18 @@ Example response:
 }
 ```
 
-The endpoint is read-only, returns the period in ascending date order, and serializes decimal values as strings. Errors use the same envelope as the Balances API: `ERR0001`/`ERR0002` for `400` and `ERR0003` for `500`.
+The endpoint is read-only, returns the period in ascending date order, and serializes decimal values as strings. `org_id` comes exclusively from `x-tenant`; the query parameter is ignored, so a caller cannot select another tenant. Errors use the same envelope as the Balances API:
 
-> **Security note**: this pilot endpoint has no authentication and takes `org_id` explicitly. Keep it on the internal network or behind the gateway until tenant authentication is added (spec 007).
+| Status | Code | When |
+|---|---|---|
+| `400` | `ERR0001` | `account_id` is not numeric |
+| `400` | `ERR0002` | missing/invalid parameter or inverted period |
+| `401` | `ERR0004` | missing `x-tenant` |
+| `403` | `ERR0005` | tenant does not own the resource |
+| `404`/`405` | `ERR0006` | unknown route or method |
+| `500` | `ERR0003` | unexpected server-side failure |
+
+> **Security note**: `x-tenant` is only trustworthy behind the Kong gateway, which removes client-supplied identity headers and injects the tenant from the validated JWT. Keep the worker Service as `ClusterIP` (or restrict the local port) so direct callers cannot forge the header. The local Kong uses a shared HS256 secret for demo tenants; do not reuse it in production.
 
 ## Technology Stack
 
@@ -282,7 +299,7 @@ This starts MySQL, LocalStack (SQS queue + DLQ, SNS topic and subscription) and 
 | Service | URL |
 |---|---|
 | Balances Worker | http://localhost:5000 |
-| Daily balances query | http://localhost:5000/v1/balances/daily |
+| Daily balances query | http://localhost:5000/v1/balances/daily (requires `x-tenant`) |
 | MySQL | localhost:3306 |
 | LocalStack | http://localhost:4566 |
 
@@ -295,6 +312,29 @@ make send-event
 ```
 
 The worker consumes the message from `balances-sqs-queue` and writes the daily balance to MySQL. Use `make down` to stop everything and delete the volumes.
+
+## Kubernetes (local cluster)
+
+The worker has its own manifests under `scripts/k8s/`:
+
+```bash
+make apply     # Deployment + Service + ConfigMap
+make destroy
+make restart
+```
+
+The `infra-local` repository provisions MySQL, LocalStack, the secrets and the Kong gateway. After `make apps` there, the worker runs as `balances-worker:5000` (ClusterIP) and is reachable only through Kong:
+
+```http
+GET http://<minikube-ip>:30080/balances-worker/v1/balances/daily?...
+Authorization: Bearer <jwt>
+```
+
+The Kong route is secured with the `jwt` plugin and the `request-transformer` plugin, which strips client identity headers and injects `x-tenant` from the authenticated consumer.
+
+## Versioning
+
+This repository follows Semantic Versioning. The first public release is `v1.0.0`; tag pushes build and publish the image `clodoaldomarques/balances-worker:<version>`. The OpenAPI contract in `api/openapi.yaml` uses the same version.
 
 ## Design Principles
 

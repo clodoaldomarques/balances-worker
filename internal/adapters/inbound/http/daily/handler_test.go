@@ -17,13 +17,15 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+const testTenant = "TN-Test"
+
 func TestHandler_GetDailyBalances(t *testing.T) {
 	t.Run("returns the series with decimal strings", func(t *testing.T) {
 		uc := &fakeUseCase{balances: []domain.Balance{
 			{
 				Date:      time.Date(2024, 12, 1, 0, 0, 0, 0, time.UTC),
 				AccountID: 1234,
-				OrgID:     "TN-Test",
+				OrgID:     testTenant,
 				Balances: map[string]decimal.Decimal{
 					domain.AvailableBalance: decimal.RequireFromString("120.75"),
 					domain.AvailableSavings: decimal.NewFromInt(30),
@@ -34,7 +36,7 @@ func TestHandler_GetDailyBalances(t *testing.T) {
 			{
 				Date:      time.Date(2024, 12, 5, 0, 0, 0, 0, time.UTC),
 				AccountID: 1234,
-				OrgID:     "TN-Test",
+				OrgID:     testTenant,
 				Balances: map[string]decimal.Decimal{
 					domain.AvailableBalance: decimal.RequireFromString("80.50"),
 					domain.AvailableSavings: decimal.NewFromInt(10),
@@ -44,7 +46,7 @@ func TestHandler_GetDailyBalances(t *testing.T) {
 			},
 		}}
 
-		rec := performRequest(t, uc, "/v1/balances/daily?account_id=1234&org_id=TN-Test&from=2024-12-01&to=2024-12-05")
+		rec := performRequest(t, uc, "/v1/balances/daily?account_id=1234&from=2024-12-01&to=2024-12-05", testTenant)
 
 		require.Equal(t, http.StatusOK, rec.Code)
 		assert.JSONEq(t, `{
@@ -76,15 +78,24 @@ func TestHandler_GetDailyBalances(t *testing.T) {
 
 		assert.Equal(t, 1, uc.calls)
 		assert.Equal(t, int64(1234), uc.accountID)
-		assert.Equal(t, "TN-Test", uc.orgID)
+		assert.Equal(t, testTenant, uc.orgID)
 		assert.Equal(t, time.Date(2024, 12, 1, 0, 0, 0, 0, time.UTC), uc.initialDate)
 		assert.Equal(t, time.Date(2024, 12, 5, 0, 0, 0, 0, time.UTC), uc.finalDate)
+	})
+
+	t.Run("uses the tenant header instead of the query parameter", func(t *testing.T) {
+		uc := &fakeUseCase{}
+
+		rec := performRequest(t, uc, "/v1/balances/daily?account_id=1234&org_id=TN-Other&from=2024-12-01&to=2024-12-05", testTenant)
+
+		require.Equal(t, http.StatusOK, rec.Code)
+		assert.Equal(t, testTenant, uc.orgID)
 	})
 
 	t.Run("returns an empty non-nil list", func(t *testing.T) {
 		uc := &fakeUseCase{}
 
-		rec := performRequest(t, uc, "/v1/balances/daily?account_id=1234&org_id=TN-Test&from=2024-12-01&to=2024-12-05")
+		rec := performRequest(t, uc, "/v1/balances/daily?account_id=1234&from=2024-12-01&to=2024-12-05", testTenant)
 
 		require.Equal(t, http.StatusOK, rec.Code)
 		assert.JSONEq(t, `{"data":[]}`, rec.Body.String())
@@ -95,14 +106,14 @@ func TestHandler_GetDailyBalances(t *testing.T) {
 		uc := &fakeUseCase{balances: []domain.Balance{{
 			Date:      time.Date(2024, 12, 1, 0, 0, 0, 0, time.UTC),
 			AccountID: 1234,
-			OrgID:     "TN-Test",
+			OrgID:     testTenant,
 			Balances: map[string]decimal.Decimal{
 				domain.AvailableBalance: decimal.NewFromInt(10),
 			},
 			Version: 1,
 		}}}
 
-		rec := performRequest(t, uc, "/v1/balances/daily?account_id=1234&org_id=TN-Test&from=2024-12-01&to=2024-12-01")
+		rec := performRequest(t, uc, "/v1/balances/daily?account_id=1234&from=2024-12-01&to=2024-12-01", testTenant)
 
 		require.Equal(t, http.StatusOK, rec.Code)
 		assert.JSONEq(t, `{
@@ -120,6 +131,18 @@ func TestHandler_GetDailyBalances(t *testing.T) {
 		}`, rec.Body.String())
 	})
 
+	t.Run("rejects a request without the trusted tenant", func(t *testing.T) {
+		uc := &fakeUseCase{}
+
+		rec := performRequest(t, uc, "/v1/balances/daily?account_id=1234&from=2024-12-01&to=2024-12-05", "")
+
+		require.Equal(t, http.StatusUnauthorized, rec.Code)
+		var body httpadapter.ErrorResponse
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+		assert.Equal(t, httpadapter.CodeUnauthorized, body.Code)
+		assert.Zero(t, uc.calls)
+	})
+
 	t.Run("rejects invalid query parameters before the use case", func(t *testing.T) {
 		tests := []struct {
 			name   string
@@ -128,52 +151,42 @@ func TestHandler_GetDailyBalances(t *testing.T) {
 		}{
 			{
 				name:   "missing account_id",
-				target: "/v1/balances/daily?org_id=TN-Test&from=2024-12-01&to=2024-12-05",
+				target: "/v1/balances/daily?from=2024-12-01&to=2024-12-05",
 				code:   httpadapter.CodeValidation,
 			},
 			{
 				name:   "non numeric account_id",
-				target: "/v1/balances/daily?account_id=abc&org_id=TN-Test&from=2024-12-01&to=2024-12-05",
+				target: "/v1/balances/daily?account_id=abc&from=2024-12-01&to=2024-12-05",
 				code:   httpadapter.CodeInvalidRequest,
 			},
 			{
 				name:   "zero account_id",
-				target: "/v1/balances/daily?account_id=0&org_id=TN-Test&from=2024-12-01&to=2024-12-05",
+				target: "/v1/balances/daily?account_id=0&from=2024-12-01&to=2024-12-05",
 				code:   httpadapter.CodeValidation,
 			},
 			{
 				name:   "negative account_id",
-				target: "/v1/balances/daily?account_id=-1&org_id=TN-Test&from=2024-12-01&to=2024-12-05",
-				code:   httpadapter.CodeValidation,
-			},
-			{
-				name:   "missing org_id",
-				target: "/v1/balances/daily?account_id=1234&from=2024-12-01&to=2024-12-05",
-				code:   httpadapter.CodeValidation,
-			},
-			{
-				name:   "blank org_id",
-				target: "/v1/balances/daily?account_id=1234&org_id=%20&from=2024-12-01&to=2024-12-05",
+				target: "/v1/balances/daily?account_id=-1&from=2024-12-01&to=2024-12-05",
 				code:   httpadapter.CodeValidation,
 			},
 			{
 				name:   "missing from",
-				target: "/v1/balances/daily?account_id=1234&org_id=TN-Test&to=2024-12-05",
+				target: "/v1/balances/daily?account_id=1234&to=2024-12-05",
 				code:   httpadapter.CodeValidation,
 			},
 			{
 				name:   "invalid from",
-				target: "/v1/balances/daily?account_id=1234&org_id=TN-Test&from=2024-13-01&to=2024-12-05",
+				target: "/v1/balances/daily?account_id=1234&from=2024-13-01&to=2024-12-05",
 				code:   httpadapter.CodeValidation,
 			},
 			{
 				name:   "missing to",
-				target: "/v1/balances/daily?account_id=1234&org_id=TN-Test&from=2024-12-01",
+				target: "/v1/balances/daily?account_id=1234&from=2024-12-01",
 				code:   httpadapter.CodeValidation,
 			},
 			{
 				name:   "invalid to",
-				target: "/v1/balances/daily?account_id=1234&org_id=TN-Test&from=2024-12-01&to=05-12-2024",
+				target: "/v1/balances/daily?account_id=1234&from=2024-12-01&to=05-12-2024",
 				code:   httpadapter.CodeValidation,
 			},
 		}
@@ -182,7 +195,7 @@ func TestHandler_GetDailyBalances(t *testing.T) {
 			t.Run(tt.name, func(t *testing.T) {
 				uc := &fakeUseCase{}
 
-				rec := performRequest(t, uc, tt.target)
+				rec := performRequest(t, uc, tt.target, testTenant)
 
 				require.Equal(t, http.StatusBadRequest, rec.Code)
 				var body httpadapter.ErrorResponse
@@ -196,7 +209,7 @@ func TestHandler_GetDailyBalances(t *testing.T) {
 	t.Run("maps an inverted period to bad request", func(t *testing.T) {
 		uc := &fakeUseCase{err: domain.ErrInvalidPeriod}
 
-		rec := performRequest(t, uc, "/v1/balances/daily?account_id=1234&org_id=TN-Test&from=2024-12-06&to=2024-12-05")
+		rec := performRequest(t, uc, "/v1/balances/daily?account_id=1234&from=2024-12-06&to=2024-12-05", testTenant)
 
 		require.Equal(t, http.StatusBadRequest, rec.Code)
 		var body httpadapter.ErrorResponse
@@ -209,7 +222,7 @@ func TestHandler_GetDailyBalances(t *testing.T) {
 	t.Run("hides unexpected errors and keeps a generic message", func(t *testing.T) {
 		uc := &fakeUseCase{err: errors.New("database unavailable")}
 
-		rec := performRequest(t, uc, "/v1/balances/daily?account_id=1234&org_id=TN-Test&from=2024-12-01&to=2024-12-05")
+		rec := performRequest(t, uc, "/v1/balances/daily?account_id=1234&from=2024-12-01&to=2024-12-05", testTenant)
 
 		require.Equal(t, http.StatusInternalServerError, rec.Code)
 		assert.JSONEq(t, `{"code":"ERR0003","error":"internal server error"}`, rec.Body.String())
@@ -217,14 +230,19 @@ func TestHandler_GetDailyBalances(t *testing.T) {
 	})
 }
 
-func performRequest(t *testing.T, uc *fakeUseCase, target string) *httptest.ResponseRecorder {
+func performRequest(t *testing.T, uc *fakeUseCase, target, tenant string) *httptest.ResponseRecorder {
 	t.Helper()
 
 	e := echo.New()
 	e.GET("/v1/balances/daily", New(uc).GetDailyBalances)
 
+	req := httptest.NewRequest(http.MethodGet, target, nil)
+	if tenant != "" {
+		req.Header.Set("x-tenant", tenant)
+	}
+
 	rec := httptest.NewRecorder()
-	e.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+	e.ServeHTTP(rec, req)
 	return rec
 }
 

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: balances-worker
+  labels:
+    com.job.service: balances-worker
+spec:
+  type: ClusterIP
+  ports:
+    - port: 5000
+      targetPort: 5000
+  selector:
+    com.job.service: balances-worker
+    tier: golang

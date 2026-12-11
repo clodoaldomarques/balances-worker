@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: balances-worker-env
+  labels:
+    com.job.service: balances-worker
+data:
+  APP_PORT: "5000"
+  MYSQL_HOST: "mysql"
+  MYSQL_PORT: "3306"
+  MYSQL_DATABASE: "balances"
+  AWS_ADDRESS: "http://localstack:4566"
+  AWS_REGION: "us-east-1"
+  BALANCES_SQS_QUEUE: "http://localstack:4566/000000000000/balances-sqs-queue"

@@ -43,6 +43,10 @@ internal/core/daily/domain      ──► (somente bibliotecas de domínio)
 
 `cmd/main.go` é o único lugar que conhece adapters concretos e `config`. Ele cria config, cliente SQS, conexão MySQL, repositório, caso de uso, consumer, handler de consulta e servidor uma única vez, injetando as dependências. No shutdown, fecha o pool MySQL e o adapter SQS. Nenhum adapter chama `config.New()` nem constrói outros adapters.
 
+## Borda HTTP e tenant
+
+O servidor aplica `auth.InterceptorWithConfig` do `core-sdk` antes das rotas de negócio. Apenas `GET /` é público; as demais rotas exigem `x-tenant`, o header confiável injetado pelo Kong. O worker não valida JWT: ele confia no gateway e usa o tenant como `org_id`, sem aceitar `org_id` da query string. A defesa em profundidade existe para impedir acesso cruzado, mas o Service deve permanecer interno (`ClusterIP`) para que o header não possa ser forjado por chamadas diretas.
+
 ## Validação
 
 | Comando | Objetivo |

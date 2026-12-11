@@ -1,0 +1,66 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: balances-worker
+  labels:
+    com.job.service: balances-worker
+    tier: golang
+spec:
+  selector:
+    matchLabels:
+      com.job.service: balances-worker
+  strategy:
+    type: Recreate
+  template:
+    metadata:
+      labels:
+        com.job.service: balances-worker
+        tier: golang
+    spec:
+      serviceAccountName: default
+      containers:
+        - name: balances-worker
+          image: clodoaldomarques/balances-worker:latest
+          imagePullPolicy: "Always"
+          envFrom:
+            - configMapRef:
+                name: balances-worker-env
+            - secretRef:
+                name: aws-credentials
+          env:
+            - name: MYSQL_USER
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-credentials
+                  key: admin_user
+            - name: MYSQL_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-credentials
+                  key: admin_password
+          ports:
+            - name: balances-worker
+              containerPort: 5000
+          resources:
+            requests:
+              memory: "128Mi"
+              cpu: "100m"
+            limits:
+              memory: "256Mi"
+              cpu: "200m"
+          livenessProbe:
+            httpGet:
+              path: /
+              port: balances-worker
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /
+              port: balances-worker
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3

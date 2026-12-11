@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	httpadapter "github.com/clodoaldomarques/balances-worker/internal/adapters/inbound/http"
 	daily "github.com/clodoaldomarques/balances-worker/internal/adapters/inbound/http/daily"
 	"github.com/clodoaldomarques/balances-worker/internal/core/daily/domain"
 	"github.com/shopspring/decimal"
@@ -28,9 +29,12 @@ func (s *stubHealth) Check(ctx context.Context) error {
 type stubQuery struct {
 	balances []domain.Balance
 	err      error
+
+	orgID string
 }
 
 func (s *stubQuery) RetrieveBalanceByPeriod(ctx context.Context, accountID int64, orgID string, initialDate, finalDate time.Time) ([]domain.Balance, error) {
+	s.orgID = orgID
 	return s.balances, s.err
 }
 
@@ -60,14 +64,18 @@ func TestDailyBalancesRouteIsRegistered(t *testing.T) {
 	}}}
 	s := New(&stubHealth{}, daily.New(query))
 
-	rec := httptest.NewRecorder()
-	s.ServeHTTP(rec, httptest.NewRequest(
+	req := httptest.NewRequest(
 		http.MethodGet,
-		"/v1/balances/daily?account_id=1234&org_id=TN-Test&from=2024-12-01&to=2024-12-05",
+		"/v1/balances/daily?account_id=1234&from=2024-12-01&to=2024-12-05",
 		nil,
-	))
+	)
+	req.Header.Set("x-tenant", "TN-Test")
+
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
 
 	require.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "TN-Test", query.orgID)
 	assert.JSONEq(t, `{
 		"data": [{
 			"date": "2024-12-01",
@@ -83,11 +91,52 @@ func TestDailyBalancesRouteIsRegistered(t *testing.T) {
 	}`, rec.Body.String())
 }
 
+func TestDailyBalancesRouteRequiresTenant(t *testing.T) {
+	query := &stubQuery{}
+	s := New(&stubHealth{}, daily.New(query))
+
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, httptest.NewRequest(
+		http.MethodGet,
+		"/v1/balances/daily?account_id=1234&from=2024-12-01&to=2024-12-05",
+		nil,
+	))
+
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+	assert.JSONEq(t, `{"code":"ERR0004","error":"missing tenant"}`, rec.Body.String())
+	assert.Empty(t, query.orgID)
+}
+
 func TestDailyBalancesRouteRejectsNonGET(t *testing.T) {
 	s := New(&stubHealth{}, daily.New(&stubQuery{}))
 
+	req := httptest.NewRequest(http.MethodPost, "/v1/balances/daily", nil)
+	req.Header.Set("x-tenant", "TN-Test")
+
 	rec := httptest.NewRecorder()
-	s.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/balances/daily", nil))
+	s.ServeHTTP(rec, req)
 
 	assert.Equal(t, http.StatusMethodNotAllowed, rec.Code)
+	assert.JSONEq(t, `{"code":"ERR0006","error":"Method Not Allowed"}`, rec.Body.String())
+}
+
+func TestUnknownRouteUsesErrorEnvelope(t *testing.T) {
+	s := New(&stubHealth{}, daily.New(&stubQuery{}))
+
+	req := httptest.NewRequest(http.MethodGet, "/v1/unknown", nil)
+	req.Header.Set("x-tenant", "TN-Test")
+
+	rec := httptest.NewRecorder()
+	s.ServeHTTP(rec, req)
+
+	assert.Equal(t, http.StatusNotFound, rec.Code)
+	assert.JSONEq(t, `{"code":"ERR0006","error":"Not Found"}`, rec.Body.String())
+}
+
+func TestErrorEnvelopeContainsExpectedCodes(t *testing.T) {
+	assert.Equal(t, httpadapter.CodeValidation, httpadapter.CodeForStatus(http.StatusBadRequest))
+	assert.Equal(t, httpadapter.CodeUnauthorized, httpadapter.CodeForStatus(http.StatusUnauthorized))
+	assert.Equal(t, httpadapter.CodeForbidden, httpadapter.CodeForStatus(http.StatusForbidden))
+	assert.Equal(t, httpadapter.CodeNotFound, httpadapter.CodeForStatus(http.StatusNotFound))
+	assert.Equal(t, httpadapter.CodeInternal, httpadapter.CodeForStatus(http.StatusInternalServerError))
 }

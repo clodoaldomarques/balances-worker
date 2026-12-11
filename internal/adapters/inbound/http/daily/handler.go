@@ -11,6 +11,7 @@ import (
 	httpadapter "github.com/clodoaldomarques/balances-worker/internal/adapters/inbound/http"
 	"github.com/clodoaldomarques/balances-worker/internal/core/daily/domain"
 	"github.com/clodoaldomarques/balances-worker/internal/core/daily/ports"
+	"github.com/clodoaldomarques/core-sdk/pkg/auth"
 	"github.com/clodoaldomarques/core-sdk/pkg/zap/logger"
 	"github.com/labstack/echo/v4"
 	"github.com/shopspring/decimal"
@@ -37,9 +38,12 @@ func (h Handler) GetDailyBalances(c echo.Context) error {
 		return httpadapter.WriteBadRequest(c, code, err)
 	}
 
-	orgID := strings.TrimSpace(c.QueryParam("org_id"))
+	// The tenant is injected by the gateway from the validated JWT. It is the
+	// only source of org_id, so a caller cannot query another tenant's data by
+	// changing a query parameter.
+	orgID := auth.GetTenant(c, auth.DefaultTenantHeader)
 	if orgID == "" {
-		return httpadapter.WriteBadRequest(c, httpadapter.CodeValidation, errors.New("org_id is required"))
+		return httpadapter.WriteError(c, http.StatusUnauthorized, httpadapter.CodeUnauthorized, "missing tenant")
 	}
 
 	initialDate, err := parseDate("from", c.QueryParam("from"))

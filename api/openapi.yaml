@@ -6,15 +6,18 @@ info:
   description: >-
     O balances-worker consome lançamentos do SQS, atualiza o saldo diário no
     MySQL (write side do read model) e expõe uma API HTTP somente leitura sobre
-    `daily_balances`. A rota de consulta é interna nesta fase: não há
-    autenticação e o `org_id` é explícito; antes de expor externamente, proteja
-    a rota com autenticação/tenant no gateway.
+    `daily_balances`. A rota é publicada pelo Kong, que valida o JWT e injeta o
+    header confiável `x-tenant`; o serviço usa esse tenant como `org_id` e
+    rejeita chamadas sem ele. Chamadas diretas ao worker precisam enviar
+    `x-tenant` e devem ficar restritas à rede interna.
   contact:
     name: Clodoaldo Marques
     url: https://github.com/clodoaldomarques/balances-worker
 servers:
+  - url: http://192.168.49.2:30080/balances-worker
+    description: Kong local (JWT obrigatório; x-tenant injetado pelo gateway)
   - url: http://localhost:5000
-    description: Serviço direto (make run / docker-compose)
+    description: Serviço direto (make run / docker-compose; requer x-tenant)
 tags:
   - name: health
     description: Verificação de disponibilidade
@@ -56,9 +59,22 @@ paths:
         em ordem crescente de data. O período é normalizado para o dia de
         calendário; `from` posterior a `to` retorna 400. A resposta sempre
         contém as três chaves canônicas de `balances`, com valores decimais em
-        string para preservar precisão.
-      security: []
+        string para preservar precisão. O tenant vem exclusivamente do header
+        `x-tenant`; a query string não aceita `org_id`, o que impede acesso
+        cruzado entre organizações.
+      security:
+        - bearerAuth: []
       parameters:
+        - name: x-tenant
+          in: header
+          required: true
+          description: >-
+            Tenant confiável injetado pelo Kong a partir do JWT. Em chamadas
+            diretas ao serviço, envie o `org_id` desejado explicitamente.
+          schema:
+            type: string
+            minLength: 1
+          example: TN-Test
         - name: account_id
           in: query
           required: true
@@ -68,14 +84,6 @@ paths:
             format: int64
             minimum: 1
           example: 1234
-        - name: org_id
-          in: query
-          required: true
-          description: Organização proprietária da conta.
-          schema:
-            type: string
-            minLength: 1
-          example: TN-Test
         - name: from
           in: query
           required: true
@@ -105,6 +113,18 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Header `x-tenant` ausente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Tenant não corresponde ao recurso acessado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           description: Erro inesperado ao consultar o read model.
           content:
@@ -112,6 +132,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >-
+        JWT validado pelo Kong. O gateway remove headers de identidade do
+        cliente e injeta `x-tenant` a partir do consumidor autenticado.
   schemas:
     DailyBalancesResponse:
       type: object
@@ -172,6 +200,13 @@ components:
       properties:
         code:
           type: string
+          enum:
+            - ERR0001
+            - ERR0002
+            - ERR0003
+            - ERR0004
+            - ERR0005
+            - ERR0006
           example: ERR0002
         error:
           type: string
