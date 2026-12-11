@@ -2,6 +2,7 @@ package mysql
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"regexp"
 	"testing"
@@ -122,6 +123,65 @@ func TestRepository_RetrieveBalanceByPeriod(t *testing.T) {
 
 		assert.Nil(t, got)
 		assert.EqualError(t, err, "row read failed")
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+}
+
+func TestRepository_RetrieveLastBalanceBefore(t *testing.T) {
+	before := time.Date(2024, 12, 1, 0, 0, 0, 0, time.UTC)
+
+	t.Run("returns the most recent balance before the date", func(t *testing.T) {
+		repo, mock := newTestRepository(t)
+		rows := sqlmock.NewRows([]string{"date", "account_id", "org_id", "balances", "version"}).
+			AddRow(
+				time.Date(2024, 11, 1, 0, 0, 0, 0, time.UTC),
+				int64(1234),
+				"TN-Test",
+				[]byte(`{"available_balance":50,"available_savings":10,"hold_funds":0}`),
+				int64(7),
+			)
+
+		mock.ExpectQuery(regexp.QuoteMeta(SELECT_LAST_BALANCE_BEFORE)).
+			WithArgs(int64(1234), "TN-Test", before).
+			WillReturnRows(rows)
+
+		got, found, err := repo.RetrieveLastBalanceBefore(context.Background(), 1234, "TN-Test", before)
+
+		require.NoError(t, err)
+		require.True(t, found)
+		assert.Equal(t, time.Date(2024, 11, 1, 0, 0, 0, 0, time.UTC), got.Date)
+		assert.Equal(t, int64(1234), got.AccountID)
+		assert.Equal(t, "TN-Test", got.OrgID)
+		assert.Equal(t, int64(7), got.Version)
+		assert.Equal(t, decimal.NewFromInt(50), got.Balances[domain.AvailableBalance])
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("reports not found when there is no earlier balance", func(t *testing.T) {
+		repo, mock := newTestRepository(t)
+		mock.ExpectQuery(regexp.QuoteMeta(SELECT_LAST_BALANCE_BEFORE)).
+			WithArgs(int64(1234), "TN-Test", before).
+			WillReturnError(sql.ErrNoRows)
+
+		got, found, err := repo.RetrieveLastBalanceBefore(context.Background(), 1234, "TN-Test", before)
+
+		require.NoError(t, err)
+		assert.False(t, found)
+		assert.Equal(t, domain.Balance{}, got)
+		assert.NoError(t, mock.ExpectationsWereMet())
+	})
+
+	t.Run("propagates query errors", func(t *testing.T) {
+		repo, mock := newTestRepository(t)
+		mock.ExpectQuery(regexp.QuoteMeta(SELECT_LAST_BALANCE_BEFORE)).
+			WithArgs(int64(1234), "TN-Test", before).
+			WillReturnError(errors.New("database unavailable"))
+
+		got, found, err := repo.RetrieveLastBalanceBefore(context.Background(), 1234, "TN-Test", before)
+
+		assert.False(t, found)
+		assert.Equal(t, domain.Balance{}, got)
+		assert.EqualError(t, err, "database unavailable")
 		assert.NoError(t, mock.ExpectationsWereMet())
 	})
 }

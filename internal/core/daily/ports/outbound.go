@@ -14,6 +14,9 @@ type DailyBalanceRepository interface {
 	SaveNewBalance(ctx context.Context, b domain.Balance) error
 	UpdateExistingBalance(ctx context.Context, b domain.Balance) error
 	RetrieveLastBalance(ctx context.Context, accountID int64, orgID string) (domain.Balance, error)
+	// RetrieveLastBalanceBefore returns the most recent balance strictly before
+	// date. The boolean is false when the account has no earlier balance.
+	RetrieveLastBalanceBefore(ctx context.Context, accountID int64, orgID string, date time.Time) (domain.Balance, bool, error)
 	RetrieveBalanceByPeriod(ctx context.Context, accountID int64, orgID string, initialDate, finalDate time.Time) ([]domain.Balance, error)
 }
 

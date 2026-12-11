@@ -145,9 +145,8 @@ func TestRetrieveBalanceByPeriodWithInMemoryPorts(t *testing.T) {
 		}
 	})
 
-	t.Run("returns an empty non-nil slice when the period has no balances", func(t *testing.T) {
+	t.Run("returns an empty non-nil slice when there is no balance before or inside the period", func(t *testing.T) {
 		repo := newInMemoryRepository()
-		repo.saved = append(repo.saved, buildContractBalance("2024-12-01"))
 		uc := NewService(repo)
 
 		got, err := uc.RetrieveBalanceByPeriod(
@@ -161,6 +160,27 @@ func TestRetrieveBalanceByPeriodWithInMemoryPorts(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, got)
 		assert.Empty(t, got)
+	})
+
+	t.Run("fills the period with the last balance before it", func(t *testing.T) {
+		repo := newInMemoryRepository()
+		repo.saved = append(repo.saved, buildContractBalance("2024-11-01"))
+		uc := NewService(repo)
+
+		got, err := uc.RetrieveBalanceByPeriod(
+			context.Background(),
+			1234,
+			"TN-Test",
+			parseContractDate("2024-12-01"),
+			parseContractDate("2024-12-10"),
+		)
+
+		require.NoError(t, err)
+		require.Len(t, got, 10)
+		for i, row := range got {
+			assert.Equal(t, parseContractDate("2024-12-01").AddDate(0, 0, i), row.Date, "date at index %d", i)
+			assert.Equal(t, decimal.NewFromInt(10), row.Balances[domain.AvailableBalance], "balance at index %d", i)
+		}
 	})
 
 	t.Run("normalizes times to the calendar day", func(t *testing.T) {
@@ -255,6 +275,25 @@ func (r *inMemoryRepository) RetrieveLastBalance(ctx context.Context, accountID 
 		}
 	}
 	return last, nil
+}
+
+func (r *inMemoryRepository) RetrieveLastBalanceBefore(ctx context.Context, accountID int64, orgID string, date time.Time) (domain.Balance, bool, error) {
+	if r.err != nil {
+		return domain.Balance{}, false, r.err
+	}
+
+	var last domain.Balance
+	found := false
+	for _, b := range r.saved {
+		if b.AccountID != accountID || b.OrgID != orgID || !b.Date.Before(date) {
+			continue
+		}
+		if !found || b.Date.After(last.Date) {
+			last = b
+			found = true
+		}
+	}
+	return last, found, nil
 }
 
 func (r *inMemoryRepository) RetrieveBalanceByPeriod(ctx context.Context, accountID int64, orgID string, initialDate, finalDate time.Time) ([]domain.Balance, error) {

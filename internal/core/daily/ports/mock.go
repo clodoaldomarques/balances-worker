@@ -202,6 +202,22 @@ func (mr *MockDailyBalanceRepositoryMockRecorder) RetrieveLastBalance(ctx, accou
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RetrieveLastBalance", reflect.TypeOf((*MockDailyBalanceRepository)(nil).RetrieveLastBalance), ctx, accountID, orgID)
 }
 
+// RetrieveLastBalanceBefore mocks base method.
+func (m *MockDailyBalanceRepository) RetrieveLastBalanceBefore(ctx context.Context, accountID int64, orgID string, date time.Time) (domain.Balance, bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "RetrieveLastBalanceBefore", ctx, accountID, orgID, date)
+	ret0, _ := ret[0].(domain.Balance)
+	ret1, _ := ret[1].(bool)
+	ret2, _ := ret[2].(error)
+	return ret0, ret1, ret2
+}
+
+// RetrieveLastBalanceBefore indicates an expected call of RetrieveLastBalanceBefore.
+func (mr *MockDailyBalanceRepositoryMockRecorder) RetrieveLastBalanceBefore(ctx, accountID, orgID, date any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RetrieveLastBalanceBefore", reflect.TypeOf((*MockDailyBalanceRepository)(nil).RetrieveLastBalanceBefore), ctx, accountID, orgID, date)
+}
+
 // SaveNewBalance mocks base method.
 func (m *MockDailyBalanceRepository) SaveNewBalance(ctx context.Context, b domain.Balance) error {
 	m.ctrl.T.Helper()

@@ -17,7 +17,8 @@
 | Erro interno com mensagem genérica | Evita vazar detalhes de SQL/conexão | Repassar `err.Error()` ao cliente |
 | Códigos `ERR0001`/`ERR0002`/`ERR0003` | Segue o envelope do `balances-api` | Códigos novos por recurso |
 | Preencher lacunas na leitura, no caso de uso | Mantém o read model enxuto e garante série contínua mesmo sem evento diário | Materializar todos os dias na escrita (já feito parcialmente) ou no SQL |
-| Começar a série no primeiro registro do período | Sem saldo inicial não há valor confiável para os dias anteriores | Repetir o primeiro saldo para trás, preenchendo desde `from` |
+| Usar o último saldo anterior ao `from` como semente | Um período sem eventos internos ainda tem saldo válido para carregar; sem isso a resposta seria `[]` | Retornar vazio ou inventar o primeiro saldo do período |
+| Buscar a semente com `date < from` | Evita usar um registro posterior ao `to` e mantém a fronteira do período correta | Reutilizar `RetrieveLastBalance`, que pode devolver uma data futura |
 | Sem autenticação nesta fase | Mantém o escopo da opção A; endpoint tratado como interno | Adicionar middleware de tenant agora |
 
 ## Contrato HTTP
@@ -57,13 +58,16 @@ Lista vazia: `{"data":[]}`.
 
 ### Continuidade
 
-Depois de consultar o repositório, o caso de uso percorre as linhas ordenadas e insere uma cópia do último saldo para cada dia sem registro, até o próximo registro ou até `to`. A `version` acompanha o saldo repetido. Dias anteriores ao primeiro registro não são criados.
+Depois de consultar o repositório, o caso de uso busca o último saldo **estritamente anterior** ao `from` (`SELECT_LAST_BALANCE_BEFORE`). Se existir, ele é a semente e a série começa no `from`; se não existir, a série começa no primeiro registro retornado. Em seguida, percorre as linhas ordenadas e insere uma cópia do último saldo para cada dia sem registro, até o próximo registro ou até `to`. A `version` acompanha o saldo repetido.
 
 ```text
-registros: 05, 09        período: 01..10
-resposta:  05, 06, 07, 08, 09, 10
-            └─ saldo de 05 ─┘  └ saldo de 09 ┘
+semente:  11-01          registros: 05, 09        período: 12-01..12-10
+resposta: 01, 02, 03, 04 (semente), 05..08 (05), 09, 10 (09)
 ```
+
+Sem semente e sem registros internos, a resposta continua `{"data":[]}`. Com semente e sem registros internos, o período inteiro é preenchido com a semente.
+
+O port `DailyBalanceRepository` ganhou `RetrieveLastBalanceBefore(ctx, accountID, orgID, date) (domain.Balance, bool, error)`; o adapter MySQL trata `sql.ErrNoRows` como `found=false`.
 
 ### Erros
 

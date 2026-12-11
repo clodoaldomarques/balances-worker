@@ -4,7 +4,7 @@
 
 **Criado**: 2026-12-10
 
-**Status**: Implementada em 2026-12-10 — especificação **prescritiva**
+**Status**: Implementada em 2026-12-10 e ampliada com a semente anterior ao período — especificação **prescritiva**
 
 **Entrada**: [spec 006](../006-consulta-saldo-por-periodo/spec.md), [spec 002](../002-api-de-health/spec.md) e a decisão de CQRS registrada nesta spec
 
@@ -24,12 +24,18 @@ O read model só grava uma linha quando há movimentação (ou quando o caminho 
 
 A regra de leitura é:
 
-1. A série começa no **primeiro dia com registro dentro do período**. Dias anteriores ao primeiro registro não são inventados, pois não há saldo inicial para repetir.
-2. Cada dia seguinte sem registro repete o saldo (e a `version`) do último registro conhecido.
-3. Ao encontrar um novo registro, a repetição passa a usar os valores desse registro.
-4. A série termina no `to` do período, repetindo o último registro até lá.
+1. Se existir saldo **anterior ao `from`**, ele é a semente da série: a série começa no `from` e repete esse saldo até o primeiro registro dentro do período (ou até `to`, quando não houver nenhum registro no período).
+2. Se **não** existir saldo anterior, a série começa no primeiro registro dentro do período. Dias anteriores a esse registro não são inventados, pois não há saldo inicial para repetir.
+3. Cada dia seguinte sem registro repete o saldo (e a `version`) do último registro conhecido.
+4. Ao encontrar um novo registro, a repetição passa a usar os valores desse registro.
+5. A série termina no `to` do período, repetindo o último registro até lá.
+6. Sem saldo anterior e sem registro no período, a resposta continua `{"data":[]}`.
 
-Exemplo: consulta de `2026-12-01` a `2026-12-10` com registros apenas em `2026-12-05` e `2026-12-09` retorna `05, 06, 07, 08` com o saldo de `05` e `09, 10` com o saldo de `09`. Os dias `01` a `04` não aparecem.
+Exemplo com semente: última atualização em `2026-11-01` e registros em `2026-12-05` e `2026-12-09`. Consulta de `2026-12-01` a `2026-12-10` retorna `01` a `04` com o saldo de `11-01`, `05` a `08` com o saldo de `05` e `09` a `10` com o saldo de `09`.
+
+Exemplo sem semente: consulta de `2026-12-01` a `2026-12-10` com registros apenas em `2026-12-05` e `2026-12-09` retorna `05` a `10`; os dias `01` a `04` não aparecem.
+
+Exemplo sem registro no período: última atualização em `2026-11-01` e consulta de `2026-12-01` a `2026-12-10` retorna os dez dias com o saldo de `11-01`.
 
 ```text
 commands ──► balances-api ──► MySQL accounts/entries
@@ -65,7 +71,9 @@ Como cliente de relatórios, quero consultar os saldos diários de uma conta em 
 10. **Dado** erro inesperado do caso de uso, **Quando** o handler recebe, **Então** registra a causa e responde `500` com `ERR0003` e mensagem genérica.
 11. **Dado** o consumer SQS e o health check, **Quando** esta spec é aplicada, **Então** ambos continuam funcionando sem alteração de contrato.
 12. **Dado** um período com registros apenas em alguns dias, **Quando** a consulta roda, **Então** a resposta contém todos os dias do primeiro registro até `to`, repetindo o último saldo nos dias sem movimentação.
-13. **Dado** um período cujo primeiro registro é posterior ao `from`, **Quando** a consulta roda, **Então** os dias entre `from` e o primeiro registro não são sintetizados.
+13. **Dado** um período cujo primeiro registro é posterior ao `from` e **não** existe saldo anterior, **Quando** a consulta roda, **Então** os dias entre `from` e o primeiro registro não são sintetizados.
+14. **Dado** um saldo anterior ao `from`, **Quando** a consulta roda, **Então** os dias de `from` até o primeiro registro do período usam esse saldo como semente.
+15. **Dado** um saldo anterior ao `from` e nenhum registro dentro do período, **Quando** a consulta roda, **Então** a resposta contém todos os dias do período com o saldo anterior, em vez de `[]`.
 
 ### US2 — Manter o contrato HTTP estável (Prioridade: P2)
 
@@ -84,8 +92,10 @@ Como consumidor da API, quero um contrato OpenAPI versionado para a rota de cons
 
 - `from` e `to` no mesmo dia retornam a série daquele dia.
 - A repetição de saldo usa os mesmos valores e a mesma `version` do último registro; apenas a `date` muda.
-- Um período sem nenhum registro retorna `{"data":[]}`, sem sintetizar dias.
-- Um único registro no meio do período é repetido até `to`; os dias anteriores a ele não aparecem.
+- A semente é o registro mais recente **estritamente anterior** ao `from`; registros posteriores ao `to` não são usados.
+- Um período sem nenhum registro retorna `{"data":[]}` somente quando também não há saldo anterior.
+- Um único registro no meio do período é repetido até `to`; se não houver semente, os dias anteriores a ele não aparecem.
+- Se houver semente, a série sempre começa no `from`, mesmo que o primeiro registro do período seja depois.
 - Parâmetros de query desconhecidos são ignorados.
 - Métodos diferentes de `GET` não são registrados (o Echo responde `405`/`404`).
 - Períodos muito amplos não têm paginação nesta versão; o risco é registrado no plano.
@@ -106,7 +116,9 @@ Como consumidor da API, quero um contrato OpenAPI versionado para a rota de cons
 - **FR-009**: Erro inesperado DEVE ser logado e responder `500` com `ERR0003` e mensagem genérica. *(US1)*
 - **FR-010**: O consumer SQS, o caminho de escrita e `GET /` NÃO DEVEM mudar. *(US1)*
 - **FR-011**: O contrato DEVE estar em `api/openapi.yaml`. *(US2)*
-- **FR-012**: A série retornada DEVE ser contínua do primeiro registro até `to`, repetindo o último saldo nos dias sem movimentação; dias anteriores ao primeiro registro NÃO DEVEM ser sintetizados. *(US1)*
+- **FR-012**: A série retornada DEVE ser contínua do primeiro registro (ou do `from`, quando houver semente) até `to`, repetindo o último saldo e a `version` nos dias sem movimentação. *(US1)*
+- **FR-013**: Se existir saldo anterior ao `from`, ele DEVE ser usado como semente e a série DEVE começar no `from`; sem saldo anterior, dias anteriores ao primeiro registro NÃO DEVEM ser sintetizados. *(US1)*
+- **FR-014**: Um período sem registros internos, mas com saldo anterior, DEVE retornar o período inteiro preenchido com a semente, não `[]`. *(US1)*
 
 ### Entidades Principais
 
@@ -122,4 +134,6 @@ Como consumidor da API, quero um contrato OpenAPI versionado para a rota de cons
 - **SC-003**: Consulta sem resultados retorna `200` com `data: []`.
 - **SC-004**: `go build ./...`, `go test ./...`, `go vet ./...` e `make arch-check` passam.
 - **SC-005**: `GET /` e o consumer SQS mantêm o comportamento anterior.
-- **SC-006**: Uma consulta com registros em `05` e `09` de um período `01`–`10` retorna `05`–`10`, com os dias `06`–`08` iguais a `05` e o dia `10` igual a `09`.
+- **SC-006**: Sem semente, uma consulta com registros em `05` e `09` de um período `01`–`10` retorna `05`–`10`, com os dias `06`–`08` iguais a `05` e o dia `10` igual a `09`.
+- **SC-007**: Com semente em `11-01`, a mesma consulta retorna `01`–`10`: `01`–`04` com o saldo de `11-01`, `05`–`08` com o de `05` e `09`–`10` com o de `09`.
+- **SC-008**: Com semente e sem registros internos, o período inteiro é retornado com o saldo da semente.

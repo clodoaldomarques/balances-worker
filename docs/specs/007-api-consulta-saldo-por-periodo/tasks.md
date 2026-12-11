@@ -44,6 +44,15 @@
 - [x] T022 [US1] Testar lacunas internas, lacuna final, registro único e série vazia
 - [x] T023 [P] Documentar a regra na spec, no plano e no OpenAPI
 
+## Fase 6: Semente anterior ao período
+
+- [x] T024 [US1] Adicionar `RetrieveLastBalanceBefore` à porta `DailyBalanceRepository`
+- [x] T025 [US1] Implementar `SELECT_LAST_BALANCE_BEFORE` no adapter MySQL, tratando `sql.ErrNoRows`
+- [x] T026 [US1] Usar a semente para começar a série no `from` e preencher períodos sem registros internos
+- [x] T027 [US1] Manter `[]` apenas quando não há semente nem registro no período
+- [x] T028 [US1] Testar semente com lacunas internas, período sem registros internos, ausência de semente e erro na busca
+- [x] T029 [P] Atualizar spec, plano, tarefas, README, `platform.md` e OpenAPI
+
 ## Checkpoint
 
 `GET /v1/balances/daily` responde a série diária do read model, com contrato OpenAPI, erros padronizados e testes determinísticos; projeção, escrita e health permanecem inalterados.

@@ -26,6 +26,10 @@ func TestService_RetrieveBalanceByPeriod(t *testing.T) {
 			RetrieveBalanceByPeriod(gomock.Any(), int64(1234), "TN-Test", wantInitial, wantFinal).
 			Return(want, nil).
 			Times(1)
+		repo.EXPECT().
+			RetrieveLastBalanceBefore(gomock.Any(), int64(1234), "TN-Test", wantInitial).
+			Return(domain.Balance{}, false, nil).
+			Times(1)
 
 		got, err := NewService(repo).RetrieveBalanceByPeriod(
 			context.Background(),
@@ -80,6 +84,10 @@ func TestService_RetrieveBalanceByPeriod(t *testing.T) {
 			RetrieveBalanceByPeriod(gomock.Any(), int64(1234), "TN-Test", from, to).
 			Return([]domain.Balance{second, first}, nil).
 			Times(1)
+		repo.EXPECT().
+			RetrieveLastBalanceBefore(gomock.Any(), int64(1234), "TN-Test", from).
+			Return(domain.Balance{}, false, nil).
+			Times(1)
 
 		got, err := NewService(repo).RetrieveBalanceByPeriod(context.Background(), 1234, "TN-Test", from, to)
 
@@ -120,6 +128,10 @@ func TestService_RetrieveBalanceByPeriod(t *testing.T) {
 			RetrieveBalanceByPeriod(gomock.Any(), int64(1234), "TN-Test", from, to).
 			Return([]domain.Balance{first}, nil).
 			Times(1)
+		repo.EXPECT().
+			RetrieveLastBalanceBefore(gomock.Any(), int64(1234), "TN-Test", from).
+			Return(domain.Balance{}, false, nil).
+			Times(1)
 
 		got, err := NewService(repo).RetrieveBalanceByPeriod(context.Background(), 1234, "TN-Test", from, to)
 
@@ -129,24 +141,132 @@ func TestService_RetrieveBalanceByPeriod(t *testing.T) {
 		assert.Equal(t, "2026-12-10", got[len(got)-1].Date.Format("2006-01-02"))
 	})
 
-	t.Run("leaves an empty series empty", func(t *testing.T) {
+	t.Run("uses the last balance before the period as the seed", func(t *testing.T) {
 		ctrl := gomock.NewController(t)
 		repo := ports.NewMockDailyBalanceRepository(ctrl)
+		from := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+		to := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+
+		seed := domain.Balance{
+			Date:      time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC),
+			AccountID: 1234,
+			OrgID:     "TN-Test",
+			Balances:  map[string]decimal.Decimal{domain.AvailableBalance: decimal.NewFromInt(50)},
+			Version:   7,
+		}
+		first := domain.Balance{
+			Date:      time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC),
+			AccountID: 1234,
+			OrgID:     "TN-Test",
+			Balances:  map[string]decimal.Decimal{domain.AvailableBalance: decimal.NewFromInt(100)},
+			Version:   8,
+		}
+		second := domain.Balance{
+			Date:      time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC),
+			AccountID: 1234,
+			OrgID:     "TN-Test",
+			Balances:  map[string]decimal.Decimal{domain.AvailableBalance: decimal.NewFromInt(200)},
+			Version:   9,
+		}
+
 		repo.EXPECT().
-			RetrieveBalanceByPeriod(gomock.Any(), int64(1234), "TN-Test", gomock.Any(), gomock.Any()).
-			Return([]domain.Balance{}, nil).
+			RetrieveBalanceByPeriod(gomock.Any(), int64(1234), "TN-Test", from, to).
+			Return([]domain.Balance{second, first}, nil).
+			Times(1)
+		repo.EXPECT().
+			RetrieveLastBalanceBefore(gomock.Any(), int64(1234), "TN-Test", from).
+			Return(seed, true, nil).
 			Times(1)
 
-		got, err := NewService(repo).RetrieveBalanceByPeriod(
-			context.Background(),
-			1234,
-			"TN-Test",
-			time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
-			time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC),
-		)
+		got, err := NewService(repo).RetrieveBalanceByPeriod(context.Background(), 1234, "TN-Test", from, to)
+
+		require.NoError(t, err)
+		require.Len(t, got, 10)
+
+		wantVersions := []int64{7, 7, 7, 7, 8, 8, 8, 8, 9, 9}
+		wantAvailable := []int64{50, 50, 50, 50, 100, 100, 100, 100, 200, 200}
+		for i := 0; i < 10; i++ {
+			assert.Equal(t, time.Date(2026, 12, i+1, 0, 0, 0, 0, time.UTC), got[i].Date, "date at index %d", i)
+			assert.Equal(t, wantVersions[i], got[i].Version, "version at index %d", i)
+			assert.Equal(t, decimal.NewFromInt(wantAvailable[i]), got[i].Balances[domain.AvailableBalance], "balance at index %d", i)
+		}
+	})
+
+	t.Run("fills the whole period with the seed when there is no stored row", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		repo := ports.NewMockDailyBalanceRepository(ctrl)
+		from := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+		to := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+
+		seed := domain.Balance{
+			Date:      time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC),
+			AccountID: 1234,
+			OrgID:     "TN-Test",
+			Balances:  map[string]decimal.Decimal{domain.AvailableBalance: decimal.NewFromInt(50)},
+			Version:   7,
+		}
+
+		repo.EXPECT().
+			RetrieveBalanceByPeriod(gomock.Any(), int64(1234), "TN-Test", from, to).
+			Return([]domain.Balance{}, nil).
+			Times(1)
+		repo.EXPECT().
+			RetrieveLastBalanceBefore(gomock.Any(), int64(1234), "TN-Test", from).
+			Return(seed, true, nil).
+			Times(1)
+
+		got, err := NewService(repo).RetrieveBalanceByPeriod(context.Background(), 1234, "TN-Test", from, to)
+
+		require.NoError(t, err)
+		require.Len(t, got, 10)
+		assert.Equal(t, "2026-12-01", got[0].Date.Format("2006-01-02"))
+		assert.Equal(t, "2026-12-10", got[len(got)-1].Date.Format("2006-01-02"))
+		for i, row := range got {
+			assert.Equal(t, int64(7), row.Version, "version at index %d", i)
+			assert.Equal(t, decimal.NewFromInt(50), row.Balances[domain.AvailableBalance], "balance at index %d", i)
+		}
+	})
+
+	t.Run("leaves an empty series empty when there is no previous balance", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		repo := ports.NewMockDailyBalanceRepository(ctrl)
+		from := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+		to := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+
+		repo.EXPECT().
+			RetrieveBalanceByPeriod(gomock.Any(), int64(1234), "TN-Test", from, to).
+			Return([]domain.Balance{}, nil).
+			Times(1)
+		repo.EXPECT().
+			RetrieveLastBalanceBefore(gomock.Any(), int64(1234), "TN-Test", from).
+			Return(domain.Balance{}, false, nil).
+			Times(1)
+
+		got, err := NewService(repo).RetrieveBalanceByPeriod(context.Background(), 1234, "TN-Test", from, to)
 
 		require.NoError(t, err)
 		assert.Empty(t, got)
+	})
+
+	t.Run("propagates seed lookup errors", func(t *testing.T) {
+		ctrl := gomock.NewController(t)
+		repo := ports.NewMockDailyBalanceRepository(ctrl)
+		from := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+		to := time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC)
+
+		repo.EXPECT().
+			RetrieveBalanceByPeriod(gomock.Any(), int64(1234), "TN-Test", from, to).
+			Return([]domain.Balance{}, nil).
+			Times(1)
+		repo.EXPECT().
+			RetrieveLastBalanceBefore(gomock.Any(), int64(1234), "TN-Test", from).
+			Return(domain.Balance{}, false, errors.New("seed query failed")).
+			Times(1)
+
+		got, err := NewService(repo).RetrieveBalanceByPeriod(context.Background(), 1234, "TN-Test", from, to)
+
+		assert.Nil(t, got)
+		assert.EqualError(t, err, "seed query failed")
 	})
 
 	t.Run("propagates repository errors", func(t *testing.T) {

@@ -3,6 +3,7 @@ package mysql
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"time"
 
 	"github.com/clodoaldomarques/balances-worker/internal/core/daily/domain"
@@ -16,10 +17,11 @@ var (
 )
 
 var (
-	INSERT_BALANCE            = `insert into daily_balances (date, account_id, org_id, balances, version) values (?, ?, ?, ?, ?)`
-	UPDATE_BALANCE            = `update daily_balances set balances = ?, version = ? where date = ? and  account_id = ? and org_id = ? and version < ?`
-	SELECT_LAST_BALANCE       = `select db.date, db.account_id, db.org_id, db.balances, db.version from daily_balances db WHERE db.account_id = ? and db.org_id = ? order by db.date DESC limit 1`
-	SELECT_BALANCES_BY_PERIOD = `select db.date, db.account_id, db.org_id, db.balances, db.version from daily_balances db where db.account_id = ? and db.org_id = ? and db.date BETWEEN ? and ? order by db.date`
+	INSERT_BALANCE             = `insert into daily_balances (date, account_id, org_id, balances, version) values (?, ?, ?, ?, ?)`
+	UPDATE_BALANCE             = `update daily_balances set balances = ?, version = ? where date = ? and  account_id = ? and org_id = ? and version < ?`
+	SELECT_LAST_BALANCE        = `select db.date, db.account_id, db.org_id, db.balances, db.version from daily_balances db WHERE db.account_id = ? and db.org_id = ? order by db.date DESC limit 1`
+	SELECT_LAST_BALANCE_BEFORE = `select db.date, db.account_id, db.org_id, db.balances, db.version from daily_balances db where db.account_id = ? and db.org_id = ? and db.date < ? order by db.date DESC limit 1`
+	SELECT_BALANCES_BY_PERIOD  = `select db.date, db.account_id, db.org_id, db.balances, db.version from daily_balances db where db.account_id = ? and db.org_id = ? and db.date BETWEEN ? and ? order by db.date`
 )
 
 type Repository struct {
@@ -95,6 +97,32 @@ func (r Repository) RetrieveLastBalance(ctx context.Context, accountID int64, or
 	}
 	return b.toEntity(), nil
 
+}
+
+func (r Repository) RetrieveLastBalanceBefore(ctx context.Context, accountID int64, orgID string, date time.Time) (domain.Balance, bool, error) {
+	var b Balance
+	err := r.db.QueryRowContext(ctx, SELECT_LAST_BALANCE_BEFORE, accountID, orgID, date).Scan(
+		&b.Date,
+		&b.AccountID,
+		&b.OrgID,
+		&b.Balances,
+		&b.Version,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.Balance{}, false, nil
+	}
+	if err != nil {
+		logger.Error(ctx, "error on retrieve last balance before date", logger.Fields{
+			"account": accountID,
+			"org":     orgID,
+			"date":    date,
+			"error":   err.Error(),
+			"sql":     SELECT_LAST_BALANCE_BEFORE,
+		})
+		return domain.Balance{}, false, err
+	}
+
+	return b.toEntity(), true, nil
 }
 
 func (r Repository) RetrieveBalanceByPeriod(ctx context.Context, accountID int64, orgID string, initialDate, finalDate time.Time) ([]domain.Balance, error) {

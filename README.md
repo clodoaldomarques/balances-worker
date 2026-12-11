@@ -188,9 +188,11 @@ Example response:
 }
 ```
 
-The endpoint is read-only, returns the period in ascending date order, and serializes decimal values as strings. The series is continuous from the first stored day to `to`: days without a stored balance repeat the previous balance and `version`, so a consumer never sees a hole caused only by the absence of an event. Days before the first stored day are not synthesized.
+The endpoint is read-only, returns the period in ascending date order, and serializes decimal values as strings. The series is continuous: days without a stored balance repeat the previous balance and `version`, so a consumer never sees a hole caused only by the absence of an event.
 
-For example, a query from `2026-12-01` to `2026-12-10` with rows only on `2026-12-05` and `2026-12-09` returns `05`, `06`, `07`, `08` with the balance of `05`, then `09` and `10` with the balance of `09`.
+If the account has a balance before `from`, that balance is the seed and the series starts at `from`. This also means a period with no stored rows returns the carried balance for every day instead of `[]`. Without a previous balance, the series starts at the first stored day and earlier days are not synthesized.
+
+For example, with a balance on `2026-11-01` and rows on `2026-12-05` and `2026-12-09`, a query from `2026-12-01` to `2026-12-10` returns `01`–`04` with the balance of `11-01`, `05`–`08` with the balance of `05`, then `09`–`10` with the balance of `09`. Without the `11-01` balance, the same query starts at `05`.
 
 `org_id` comes exclusively from `x-tenant`; the query parameter is ignored, so a caller cannot select another tenant. Errors use the same envelope as the Balances API:
 

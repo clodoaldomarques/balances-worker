@@ -56,15 +56,18 @@ paths:
       summary: Consulta saldos diários por período
       description: >-
         Retorna a série diária de saldos de uma conta em um período inclusivo,
-        em ordem crescente de data. A série é contínua: começa no primeiro dia
-        com registro e repete o último saldo (e a `version`) em cada dia sem
-        movimentação até o próximo registro ou até `to`. Dias anteriores ao
-        primeiro registro não são sintetizados. O período é normalizado para o
-        dia de calendário; `from` posterior a `to` retorna 400. A resposta
-        sempre contém as três chaves canônicas de `balances`, com valores
-        decimais em string para preservar precisão. O tenant vem exclusivamente
-        do header `x-tenant`; a query string não aceita `org_id`, o que impede
-        acesso cruzado entre organizações.
+        em ordem crescente de data. A série é contínua: quando existe saldo
+        anterior ao `from`, ele é a semente e a série começa no `from`,
+        repetindo esse saldo até o primeiro registro do período (ou até `to`,
+        se não houver registro). Sem saldo anterior, a série começa no primeiro
+        registro e os dias anteriores não são sintetizados. Em ambos os casos,
+        cada dia sem movimentação repete o último saldo e a `version` até o
+        próximo registro. O período é normalizado para o dia de calendário;
+        `from` posterior a `to` retorna 400. A resposta sempre contém as três
+        chaves canônicas de `balances`, com valores decimais em string para
+        preservar precisão. O tenant vem exclusivamente do header `x-tenant`;
+        a query string não aceita `org_id`, o que impede acesso cruzado entre
+        organizações.
       security:
         - bearerAuth: []
       parameters:
