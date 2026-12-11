@@ -79,7 +79,7 @@
 - [ ] T037 [US5] Retornar erro de conexão em `NewRepository` em vez de `db == nil` (OBS-07)
 - [ ] T038 [US5] Proteger `Close()` contra `db == nil` (OBS-07)
 - [ ] T039 [US5] Remover credenciais dos campos de log de `Connect` (OBS-09)
-- [ ] T040 [US6] Implementar as consultas por período em spec própria e atualizar esta spec
+- [x] T040 [US6] Implementar as consultas por período em spec própria e atualizar esta spec — ver [spec 006](../006-consulta-saldo-por-periodo/spec.md)
 
 **Checkpoint**: nenhuma consulta muda sem atualização do plano e da spec.
 

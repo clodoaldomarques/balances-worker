@@ -52,7 +52,7 @@ internal/core/daily/domain      ──► (somente bibliotecas de domínio)
 ## Desvios registrados
 
 - `logger` permanece dentro do caso de uso nesta spec; decorators nas bordas são Fase 4.
-- Comportamentos congelados das specs `001`-`004` não foram corrigidos: `context.Background()` no loop, parâmetros `maxMessages`/`waitTime` não aplicados no `ReceiveMessage`, exclusão de mensagens com falha de processamento, `event_type` desconhecido sem validação e stubs de consulta por período.
+- Comportamentos congelados das specs `001`-`004` não foram corrigidos: `context.Background()` no loop, parâmetros `maxMessages`/`waitTime` não aplicados no `ReceiveMessage`, exclusão de mensagens com falha de processamento e `event_type` desconhecido sem validação. A consulta por período, antes um stub, foi implementada pela spec `006`.
 - `T017` (mapeamento de erros de domínio para HTTP) é não aplicável: o único endpoint do worker sempre responde `200` com o mesmo payload, e não expõe erros de domínio.
 - O `Dockerfile` continua copiando `cmd/worker/main.go` (caminho histórico inexistente); a correção de imagem fica fora desta spec, conforme o congelamento de bugs documentados.
 - Os envelope e payloads de eventos, as consultas MySQL e o contrato HTTP permanecem inalterados.

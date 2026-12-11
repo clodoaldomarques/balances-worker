@@ -1,6 +1,6 @@
 # Especificações do Balances Worker
 
-Specs geradas por **engenharia reversa** do código em `main` (baseline `699bbe8`, "inicializando o worker"). As specs `001`-`004` descrevem o comportamento **atual do baseline**; a `005` é prescritiva e foi **implementada em 2026-11-22** (Fases 0, 1, 2, 3 e 5; Fase 4 diferida).
+Specs geradas por **engenharia reversa** do código em `main` (baseline `699bbe8`, "inicializando o worker"). As specs `001`-`004` descrevem o comportamento **atual do baseline**; a `005` é prescritiva e foi **implementada em 2026-11-22** (Fases 0, 1, 2, 3 e 5; Fase 4 diferida); a `006` implementa a consulta de saldo por período em **2026-12-10**.
 
 > **Commit de referência do baseline**: `699bbe8`. A spec 005 foi executada na branch `005-hexagonal-adapters`, em quatro commits de fase (`d0f4f9b`, `8cbc249`, `7bda8b6`, `ee49622`). O import do logger `core-sdk/pkg/zap/logger`, antes WIP, está versionado no primeiro desses commits.
 
@@ -15,6 +15,7 @@ Specs geradas por **engenharia reversa** do código em `main` (baseline `699bbe8
 | `003-configuracao-e-infraestrutura/` | Env, singleton de config, Dockerfile, diretórios de infra, dependências e comandos. |
 | `004-observabilidade-e-shutdown/` | Logs estruturados, ausência de correlação/spans e ciclo de vida incompleto. |
 | `005-hexagonal-adapters/` | Spec prescritiva executada: `spec.md`, `plan.md`, `tasks.md` e `decisions.md`. Layout vigente: `internal/core/**` e `internal/adapters/**`. |
+| `006-consulta-saldo-por-periodo/` | Spec prescritiva executada: porta de consulta, normalização do período, SQL no adapter MySQL e testes. |
 | [`api/openapi.yaml`](../../api/openapi.yaml) | Contrato HTTP de health (`GET /`) |
 
 As specs `001`-`004` mantêm os caminhos históricos como evidência `AS-IS`. Para o layout vigente, use a tabela abaixo, a spec 005 e a [`constitution.md`](constitution.md).
@@ -54,15 +55,18 @@ Cada funcionalidade segue o formato Spec Kit:
 |---|---|
 | `internal/adapters/inbound/sqs/{service,config,consumer}.go`, `internal/core/daily/application/service.go` | 001 (consumo e despacho), 004 (logs) |
 | `internal/core/daily/domain/{events,balance}.go` | 001 (regra de saldo diário) |
-| `internal/adapters/outbound/mysql/` | 001 (persistência), 004 (logs), 003 (conexão) |
+| `internal/adapters/outbound/mysql/` | 001 (persistência), 004 (logs), 003 (conexão), 006 (consulta por período) |
 | `internal/adapters/inbound/http/server/server.go` | 002 |
 | `config/config.go` | 003 |
+| `internal/core/daily/ports/inbound.go`, `internal/core/daily/application/service.go` (consulta) | 006 |
 | `scripts/docker/Dockerfile`, `scripts/{k8s,sql,terraform}/`, `go.mod`, `go.sum`, `Makefile` | 003, 005 |
-| `go:generate`, `internal/core/daily/ports/mock.go`, `*_test.go` | 001, 003, 005 |
+| `go:generate`, `internal/core/daily/ports/mock.go`, `*_test.go` | 001, 003, 005, 006 |
 
 ## Estado verificável
 
 `go build ./...`, `go test ./...`, `go vet ./...` e `make arch-check` passam. A guarda arquitetural falha com arquivo e linha quando um import proibido é introduzido artificialmente (SC-007). Detalhes das verificações em [`005-hexagonal-adapters/spec.md`](005-hexagonal-adapters/spec.md#implementação).
+
+A consulta por período da spec 006 tem testes determinísticos com fake in-memory (core) e `go-sqlmock` (adapter MySQL), sem depender de banco real.
 
 ## Uso para estudo
 
@@ -70,3 +74,4 @@ Cada funcionalidade segue o formato Spec Kit:
 2. Siga para a `002`, `003` e `004` para ver HTTP, infraestrutura e observabilidade do baseline.
 3. Leia a `005` para ver a migração hexagonal executada e a regra de dependência via portas.
 4. Consulte a [`constitution.md`](constitution.md), o [`platform.md`](platform.md) e [`005-hexagonal-adapters/decisions.md`](005-hexagonal-adapters/decisions.md) para o estado atual do código e as decisões.
+5. Leia a [`006-consulta-saldo-por-periodo`](006-consulta-saldo-por-periodo/spec.md) para entender a consulta de saldos diários por período e o contrato da porta de leitura.

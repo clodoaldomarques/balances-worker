@@ -123,4 +123,5 @@ Não há Docker Compose, LocalStack ou MySQL exigidos pelos testes unitários �
 - Layout hexagonal: `internal/core/daily/{domain,application,ports}` e `internal/adapters/{inbound,outbound}`; `cmd/main.go` compõe e fecha as dependências.
 - Mocks regenerados ao lado das portas; suíte com fakes in-memory, consumer SQS e health HTTP sem AWS/MySQL.
 - `Makefile` com `arch-check` e `verify`; `go build ./...`, `go test ./...`, `go vet ./...` e `make arch-check` passam.
+- A spec 006 implementa a consulta por período: `RetrieveBalanceByPeriodUseCase` no core, `Service.RetrieveBalanceByPeriod` (antes `RetrieveBalanceByDate`) e `Repository.RetrieveBalanceByPeriod` com `QueryContext`; testes com fake in-memory e `go-sqlmock`.
 - Bugs do baseline permanecem congelados (inclusive o `COPY cmd/worker/main.go` do Dockerfile); ver [decisions.md](005-hexagonal-adapters/decisions.md) e [constitution.md](constitution.md).
