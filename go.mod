@@ -3,6 +3,7 @@ module github.com/clodoaldomarques/balances-worker
 go 1.26.1
 
 require (
+	github.com/DATA-DOG/go-sqlmock v1.5.2
 	github.com/aws/aws-sdk-go-v2 v1.43.6
 	github.com/aws/aws-sdk-go-v2/service/sqs v1.46.6
 	github.com/clodoaldomarques/core-sdk v0.8.8

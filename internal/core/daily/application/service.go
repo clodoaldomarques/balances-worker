@@ -11,7 +11,10 @@ import (
 	"github.com/clodoaldomarques/core-sdk/pkg/zap/logger"
 )
 
-var _ ports.ProcessBalanceEventUseCase = (*Service)(nil)
+var (
+	_ ports.ProcessBalanceEventUseCase     = (*Service)(nil)
+	_ ports.RetrieveBalanceByPeriodUseCase = (*Service)(nil)
+)
 
 type Service struct {
 	r ports.DailyBalanceRepository
@@ -147,6 +150,17 @@ func buildFillBalance(i int, old, new domain.Balance) domain.Balance {
 	}
 }
 
-func (s Service) RetrieveBalanceByDate(ctx context.Context, accountID int64, orgID string, initialDate, finalDate time.Time) ([]domain.Balance, error) {
-	return nil, nil
+// RetrieveBalanceByPeriod returns the daily balances of an account and
+// organization in an inclusive calendar-day period. The period is normalized
+// to the day granularity used by daily_balances, so callers may pass any time
+// within the first and last days.
+func (s Service) RetrieveBalanceByPeriod(ctx context.Context, accountID int64, orgID string, initialDate, finalDate time.Time) ([]domain.Balance, error) {
+	initialDate = domain.Day(initialDate)
+	finalDate = domain.Day(finalDate)
+
+	if initialDate.After(finalDate) {
+		return nil, domain.ErrInvalidPeriod
+	}
+
+	return s.r.RetrieveBalanceByPeriod(ctx, accountID, orgID, initialDate, finalDate)
 }

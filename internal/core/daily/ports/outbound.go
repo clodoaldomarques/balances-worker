@@ -7,7 +7,7 @@ import (
 	"github.com/clodoaldomarques/balances-worker/internal/core/daily/domain"
 )
 
-//go:generate mockgen -destination=mock.go -package=ports -self_package=github.com/clodoaldomarques/balances-worker/internal/core/daily/ports . BalanceEventQueue,ProcessBalanceEventUseCase,DailyBalanceRepository,HealthChecker
+//go:generate mockgen -destination=mock.go -package=ports -self_package=github.com/clodoaldomarques/balances-worker/internal/core/daily/ports . BalanceEventQueue,ProcessBalanceEventUseCase,RetrieveBalanceByPeriodUseCase,DailyBalanceRepository,HealthChecker
 
 // DailyBalanceRepository is the driven port for daily balance persistence.
 type DailyBalanceRepository interface {

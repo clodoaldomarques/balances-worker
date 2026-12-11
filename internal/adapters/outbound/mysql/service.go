@@ -98,5 +98,54 @@ func (r Repository) RetrieveLastBalance(ctx context.Context, accountID int64, or
 }
 
 func (r Repository) RetrieveBalanceByPeriod(ctx context.Context, accountID int64, orgID string, initialDate, finalDate time.Time) ([]domain.Balance, error) {
-	return nil, nil
+	rows, err := r.db.QueryContext(ctx, SELECT_BALANCES_BY_PERIOD, accountID, orgID, initialDate, finalDate)
+	if err != nil {
+		logger.Error(ctx, "error on retrieve balances by period", logger.Fields{
+			"account":      accountID,
+			"org":          orgID,
+			"initial_date": initialDate,
+			"final_date":   finalDate,
+			"error":        err.Error(),
+			"sql":          SELECT_BALANCES_BY_PERIOD,
+		})
+		return nil, err
+	}
+	defer rows.Close()
+
+	balances := make([]domain.Balance, 0)
+	for rows.Next() {
+		var b Balance
+		if err := rows.Scan(
+			&b.Date,
+			&b.AccountID,
+			&b.OrgID,
+			&b.Balances,
+			&b.Version,
+		); err != nil {
+			logger.Error(ctx, "error on scan balance by period", logger.Fields{
+				"account":      accountID,
+				"org":          orgID,
+				"initial_date": initialDate,
+				"final_date":   finalDate,
+				"error":        err.Error(),
+				"sql":          SELECT_BALANCES_BY_PERIOD,
+			})
+			return nil, err
+		}
+		balances = append(balances, b.toEntity())
+	}
+
+	if err := rows.Err(); err != nil {
+		logger.Error(ctx, "error on iterate balances by period", logger.Fields{
+			"account":      accountID,
+			"org":          orgID,
+			"initial_date": initialDate,
+			"final_date":   finalDate,
+			"error":        err.Error(),
+			"sql":          SELECT_BALANCES_BY_PERIOD,
+		})
+		return nil, err
+	}
+
+	return balances, nil
 }
