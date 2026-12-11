@@ -50,7 +50,7 @@ while IFS= read -r file; do
 		[ -z "$match" ] && continue
 		report "composicao fora de cmd/: $match"
 	done < <(grep -n -E \
-		'(config\.New\(|application\.NewService\(|mysql\.Connect\(|mysql\.NewRepository\(|mysqldb\.NewRepository\(|sqs\.New\(|server\.New\(|consumer\.New\()' \
+		'(config\.New\(|application\.NewService\(|mysql\.Connect\(|mysql\.NewRepository\(|mysqldb\.NewRepository\(|sqs\.New\(|server\.New\(|daily\.New\(|consumer\.New\()' \
 		"$file" 2>/dev/null || true)
 done < <(find . -type f -name '*.go' \
 	-not -path './cmd/*' \

@@ -1,6 +1,6 @@
 # Especificações do Balances Worker
 
-Specs geradas por **engenharia reversa** do código em `main` (baseline `699bbe8`, "inicializando o worker"). As specs `001`-`004` descrevem o comportamento **atual do baseline**; a `005` é prescritiva e foi **implementada em 2026-11-22** (Fases 0, 1, 2, 3 e 5; Fase 4 diferida); a `006` implementa a consulta de saldo por período em **2026-12-10**.
+Specs geradas por **engenharia reversa** do código em `main` (baseline `699bbe8`, "inicializando o worker"). As specs `001`-`004` descrevem o comportamento **atual do baseline**; a `005` é prescritiva e foi **implementada em 2026-11-22** (Fases 0, 1, 2, 3 e 5; Fase 4 diferida); a `006` implementa a consulta de saldo por período e a `007` expõe essa consulta via HTTP, ambas em **2026-12-10**.
 
 > **Commit de referência do baseline**: `699bbe8`. A spec 005 foi executada na branch `005-hexagonal-adapters`, em quatro commits de fase (`d0f4f9b`, `8cbc249`, `7bda8b6`, `ee49622`). O import do logger `core-sdk/pkg/zap/logger`, antes WIP, está versionado no primeiro desses commits.
 
@@ -16,6 +16,7 @@ Specs geradas por **engenharia reversa** do código em `main` (baseline `699bbe8
 | `004-observabilidade-e-shutdown/` | Logs estruturados, ausência de correlação/spans e ciclo de vida incompleto. |
 | `005-hexagonal-adapters/` | Spec prescritiva executada: `spec.md`, `plan.md`, `tasks.md` e `decisions.md`. Layout vigente: `internal/core/**` e `internal/adapters/**`. |
 | `006-consulta-saldo-por-periodo/` | Spec prescritiva executada: porta de consulta, normalização do período, SQL no adapter MySQL e testes. |
+| `007-api-consulta-saldo-por-periodo/` | Spec prescritiva executada: adaptador HTTP `GET /v1/balances/daily`, DTO, erros e OpenAPI. |
 | [`api/openapi.yaml`](../../api/openapi.yaml) | Contrato HTTP de health (`GET /`) |
 
 As specs `001`-`004` mantêm os caminhos históricos como evidência `AS-IS`. Para o layout vigente, use a tabela abaixo, a spec 005 e a [`constitution.md`](constitution.md).
@@ -56,7 +57,8 @@ Cada funcionalidade segue o formato Spec Kit:
 | `internal/adapters/inbound/sqs/{service,config,consumer}.go`, `internal/core/daily/application/service.go` | 001 (consumo e despacho), 004 (logs) |
 | `internal/core/daily/domain/{events,balance}.go` | 001 (regra de saldo diário) |
 | `internal/adapters/outbound/mysql/` | 001 (persistência), 004 (logs), 003 (conexão), 006 (consulta por período) |
-| `internal/adapters/inbound/http/server/server.go` | 002 |
+| `internal/adapters/inbound/http/server/server.go` | 002 (health), 007 (rota de consulta) |
+| `internal/adapters/inbound/http/daily/` | 007 (adaptador HTTP de consulta) |
 | `config/config.go` | 003 |
 | `internal/core/daily/ports/inbound.go`, `internal/core/daily/application/service.go` (consulta) | 006 |
 | `scripts/docker/Dockerfile`, `scripts/{k8s,sql,terraform}/`, `go.mod`, `go.sum`, `Makefile` | 003, 005 |
@@ -66,7 +68,7 @@ Cada funcionalidade segue o formato Spec Kit:
 
 `go build ./...`, `go test ./...`, `go vet ./...` e `make arch-check` passam. A guarda arquitetural falha com arquivo e linha quando um import proibido é introduzido artificialmente (SC-007). Detalhes das verificações em [`005-hexagonal-adapters/spec.md`](005-hexagonal-adapters/spec.md#implementação).
 
-A consulta por período da spec 006 tem testes determinísticos com fake in-memory (core) e `go-sqlmock` (adapter MySQL), sem depender de banco real.
+A consulta por período da spec 006 tem testes determinísticos com fake in-memory (core) e `go-sqlmock` (adapter MySQL), sem depender de banco real. A borda HTTP da spec 007 tem testes de handler e de rota, além do contrato em `api/openapi.yaml`.
 
 ## Uso para estudo
 
@@ -75,3 +77,4 @@ A consulta por período da spec 006 tem testes determinísticos com fake in-memo
 3. Leia a `005` para ver a migração hexagonal executada e a regra de dependência via portas.
 4. Consulte a [`constitution.md`](constitution.md), o [`platform.md`](platform.md) e [`005-hexagonal-adapters/decisions.md`](005-hexagonal-adapters/decisions.md) para o estado atual do código e as decisões.
 5. Leia a [`006-consulta-saldo-por-periodo`](006-consulta-saldo-por-periodo/spec.md) para entender a consulta de saldos diários por período e o contrato da porta de leitura.
+6. Leia a [`007-api-consulta-saldo-por-periodo`](007-api-consulta-saldo-por-periodo/spec.md) para ver a exposição HTTP do read model e a decisão de CQRS (opção A).

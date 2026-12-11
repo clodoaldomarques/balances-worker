@@ -1,13 +1,14 @@
 openapi: 3.1.0
 info:
-  title: Balances Worker (health)
-  version: 1.0.0-as-is
-  summary: Probe HTTP do consumidor SQS de lançamentos diários.
+  title: Balances Worker
+  version: 1.0.0
+  summary: Projeção e consulta de saldos diários.
   description: >-
-    O balances-worker não expõe API de negócio: consome lançamentos do SQS e
-    atualiza o saldo diário no MySQL. Este contrato cobre apenas a rota de health
-    usada pelos probes do Kubernetes e pelo docker-compose. A rota não passa
-    pelo Kong.
+    O balances-worker consome lançamentos do SQS, atualiza o saldo diário no
+    MySQL (write side do read model) e expõe uma API HTTP somente leitura sobre
+    `daily_balances`. A rota de consulta é interna nesta fase: não há
+    autenticação e o `org_id` é explícito; antes de expor externamente, proteja
+    a rota com autenticação/tenant no gateway.
   contact:
     name: Clodoaldo Marques
     url: https://github.com/clodoaldomarques/balances-worker
@@ -17,6 +18,8 @@ servers:
 tags:
   - name: health
     description: Verificação de disponibilidade
+  - name: balances
+    description: Consulta do read model de saldos diários
 paths:
   /:
     get:
@@ -42,3 +45,134 @@ paths:
                   data:
                     type: string
                     example: Server is up and running
+  /v1/balances/daily:
+    get:
+      tags:
+        - balances
+      operationId: getDailyBalances
+      summary: Consulta saldos diários por período
+      description: >-
+        Retorna a série diária de saldos de uma conta em um período inclusivo,
+        em ordem crescente de data. O período é normalizado para o dia de
+        calendário; `from` posterior a `to` retorna 400. A resposta sempre
+        contém as três chaves canônicas de `balances`, com valores decimais em
+        string para preservar precisão.
+      security: []
+      parameters:
+        - name: account_id
+          in: query
+          required: true
+          description: Identificador numérico da conta.
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+          example: 1234
+        - name: org_id
+          in: query
+          required: true
+          description: Organização proprietária da conta.
+          schema:
+            type: string
+            minLength: 1
+          example: TN-Test
+        - name: from
+          in: query
+          required: true
+          description: Primeiro dia do período, inclusive.
+          schema:
+            type: string
+            format: date
+          example: '2024-12-01'
+        - name: to
+          in: query
+          required: true
+          description: Último dia do período, inclusive.
+          schema:
+            type: string
+            format: date
+          example: '2024-12-05'
+      responses:
+        '200':
+          description: Série diária de saldos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyBalancesResponse'
+        '400':
+          description: Parâmetro ausente, inválido ou período invertido.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Erro inesperado ao consultar o read model.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  schemas:
+    DailyBalancesResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/DailyBalance'
+    DailyBalance:
+      type: object
+      required:
+        - date
+        - account_id
+        - org_id
+        - balances
+        - version
+      properties:
+        date:
+          type: string
+          format: date
+          example: '2024-12-01'
+        account_id:
+          type: integer
+          format: int64
+          example: 1234
+        org_id:
+          type: string
+          example: TN-Test
+        balances:
+          type: object
+          required:
+            - available_balance
+            - available_savings
+            - hold_funds
+          properties:
+            available_balance:
+              type: string
+              example: '120.75'
+            available_savings:
+              type: string
+              example: '30'
+            hold_funds:
+              type: string
+              example: '5'
+          additionalProperties:
+            type: string
+        version:
+          type: integer
+          format: int64
+          example: 2
+    ErrorResponse:
+      type: object
+      required:
+        - code
+        - error
+      properties:
+        code:
+          type: string
+          example: ERR0002
+        error:
+          type: string
+          example: from must be in YYYY-MM-DD format

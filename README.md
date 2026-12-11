@@ -4,11 +4,11 @@
 
 ## Overview
 
-Balances Worker is a Go-based background service responsible for processing balance-related events and generating the daily balance report.
+Balances Worker is a Go-based background service responsible for processing balance-related events, generating the daily balance report and exposing a read-only query API over the daily balances.
 
 The project complements the Balances API by moving report processing away from the synchronous application flow and into a dedicated worker.
 
-This separation allows the processing workload to evolve independently from the API responsible for balance operations.
+This separation allows the processing workload to evolve independently from the API responsible for balance operations. In CQRS terms, the API is the command side, while the worker builds and serves the read model (`daily_balances`).
 
 ## Architecture
 
@@ -50,6 +50,7 @@ The service is responsible for:
 - Processing balance-related events
 - Executing background processing
 - Generating the daily balance report
+- Exposing daily balance queries over HTTP
 - Isolating report processing from the API lifecycle
 
 ## Why a Worker?
@@ -82,16 +83,27 @@ This architecture allows the API and reporting workload to scale independently.
 ```text
 balances-worker/
 │
+├── api/
+│   └── openapi.yaml              # health + consulta de saldos diários
+│
+├── cmd/
+│   └── main.go                   # composition root
+│
 ├── config/
 │   └── Application configuration
 │
 ├── internal/
-│   └── worker/
-│       └── Worker implementation
+│   ├── core/daily/
+│   │   ├── domain/               # Balance, Event, regras de cálculo
+│   │   ├── application/          # projeção + consulta
+│   │   └── ports/                # portas e mocks
+│   └── adapters/
+│       ├── inbound/sqs/          # consumer de eventos
+│       ├── inbound/http/         # health + API de consulta
+│       └── outbound/mysql/       # repositório de saldos
 │
 ├── scripts/
-│   └── docker/
-│       └── Docker resources
+│   └── docker/                   # imagens e LocalStack
 │
 ├── .gitignore
 ├── go.mod
@@ -102,11 +114,13 @@ balances-worker/
 
 Contains configuration required by the worker.
 
-### `internal/worker/`
+### `internal/core/daily/`
 
-Contains the worker implementation and processing logic.
+Contains the business rules and the driving/driven ports. The core does not import adapters, cloud SDKs or `database/sql`.
 
-Keeping the worker implementation under `internal` prevents it from being imported directly by external packages.
+### `internal/adapters/`
+
+Contains the inbound adapters (SQS consumer and HTTP API) and the outbound MySQL repository. The composition root is `cmd/main.go`.
 
 ### `scripts/docker/`
 
@@ -137,6 +151,38 @@ The worker follows a background-processing model:
 ```
 
 This model separates event ingestion from report generation and allows processing to happen independently of the API request lifecycle.
+
+## Query API (read model)
+
+The worker also serves the daily balance read model over HTTP:
+
+```http
+GET /v1/balances/daily?account_id=1234&org_id=TN-Test&from=2024-12-01&to=2024-12-05
+```
+
+Example response:
+
+```json
+{
+  "data": [
+    {
+      "date": "2024-12-01",
+      "account_id": 1234,
+      "org_id": "TN-Test",
+      "balances": {
+        "available_balance": "120.75",
+        "available_savings": "30",
+        "hold_funds": "5"
+      },
+      "version": 2
+    }
+  ]
+}
+```
+
+The endpoint is read-only, returns the period in ascending date order, and serializes decimal values as strings. Errors use the same envelope as the Balances API: `ERR0001`/`ERR0002` for `400` and `ERR0003` for `500`.
+
+> **Security note**: this pilot endpoint has no authentication and takes `org_id` explicitly. Keep it on the internal network or behind the gateway until tenant authentication is added (spec 007).
 
 ## Technology Stack
 
@@ -236,6 +282,7 @@ This starts MySQL, LocalStack (SQS queue + DLQ, SNS topic and subscription) and 
 | Service | URL |
 |---|---|
 | Balances Worker | http://localhost:5000 |
+| Daily balances query | http://localhost:5000/v1/balances/daily |
 | MySQL | localhost:3306 |
 | LocalStack | http://localhost:4566 |
 
@@ -256,12 +303,13 @@ The project follows several principles commonly used in distributed backend syst
 - **Single responsibility** — report processing is isolated in a dedicated service.
 - **Asynchronous execution** — background workloads do not need to block API requests.
 - **Service isolation** — reporting concerns are separated from balance operations.
+- **CQRS** — the API owns the write model; the worker projects and serves the daily balance read model.
 - **Scalability** — worker instances can potentially be scaled independently from the API.
 - **Maintainability** — worker-specific logic remains isolated from other services.
 
 ## Project Status
 
-This project is part of my Go backend engineering portfolio and demonstrates the implementation of a dedicated worker for asynchronous balance-event processing and daily reporting.
+This project is part of my Go backend engineering portfolio and demonstrates the implementation of a dedicated worker for asynchronous balance-event processing, daily reporting and read-model queries.
 
 The project is intended primarily as an engineering study and portfolio project.
 

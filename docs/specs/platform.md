@@ -116,7 +116,7 @@ Erros observados no baseline (antes da spec 005):
 
 Não há Docker Compose, LocalStack ou MySQL exigidos pelos testes unitários — a suíte pretendida é determinística por mock, mas ainda não executa.
 
-## Estado atual (spec 005)
+## Estado atual (specs 005–007)
 
 - `core-sdk v0.8.8`, com `pkg/zap/logger`; `go.mod` inclui AWS SDK v2, `google/uuid`, `testify` e `go.uber.org/mock`.
 - `Event`/`Type` vivem em `internal/core/daily/domain/events.go`; o envelope e os payloads são equivalentes aos do baseline.
@@ -124,4 +124,5 @@ Não há Docker Compose, LocalStack ou MySQL exigidos pelos testes unitários �
 - Mocks regenerados ao lado das portas; suíte com fakes in-memory, consumer SQS e health HTTP sem AWS/MySQL.
 - `Makefile` com `arch-check` e `verify`; `go build ./...`, `go test ./...`, `go vet ./...` e `make arch-check` passam.
 - A spec 006 implementa a consulta por período: `RetrieveBalanceByPeriodUseCase` no core, `Service.RetrieveBalanceByPeriod` (antes `RetrieveBalanceByDate`) e `Repository.RetrieveBalanceByPeriod` com `QueryContext`; testes com fake in-memory e `go-sqlmock`.
+- A spec 007 expõe `GET /v1/balances/daily` no adaptador `internal/adapters/inbound/http/daily`; `server.New` recebe o handler e `cmd/main.go` injeta o mesmo `Service`. O health (`GET /`) permanece inalterado.
 - Bugs do baseline permanecem congelados (inclusive o `COPY cmd/worker/main.go` do Dockerfile); ver [decisions.md](005-hexagonal-adapters/decisions.md) e [constitution.md](constitution.md).

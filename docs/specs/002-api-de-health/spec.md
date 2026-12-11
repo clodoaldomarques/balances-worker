@@ -9,6 +9,8 @@
 **Entrada**: engenharia reversa de `internal/worker/infra/rest/server/server.go`, `config/config.go`, `scripts/docker/Dockerfile` e `README.md`
 
 > **Escopo**: espelho `AS-IS` da única rota HTTP do repo. `INFERIDO` marca intenção deduzida; `OBS-xx` registra lacuna. Não há contrato OpenAPI versionado neste repo.
+>
+> **Atualização posterior**: a [spec 007](../007-api-consulta-saldo-por-periodo/spec.md) adiciona `GET /v1/balances/daily` ao mesmo servidor. O contrato de `GET /` descrito aqui permanece inalterado.
 
 ## Visão Geral
 

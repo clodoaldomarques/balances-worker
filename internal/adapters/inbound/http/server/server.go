@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
+	dailyhttp "github.com/clodoaldomarques/balances-worker/internal/adapters/inbound/http/daily"
 	"github.com/clodoaldomarques/balances-worker/internal/core/daily/ports"
 	"github.com/labstack/echo/v4"
 )
@@ -14,14 +15,15 @@ type Server struct {
 	health ports.HealthChecker
 }
 
-// New receives the health port from the composition root. There are no domain
-// errors to map on this endpoint; the response contract is unchanged.
-func New(health ports.HealthChecker) *Server {
+// New receives the health port and the daily-balance query handler from the
+// composition root. The query handler is optional so tests can mount the
+// server in health-only mode.
+func New(health ports.HealthChecker, dailyHandler *dailyhttp.Handler) *Server {
 	s := &Server{
 		http:   echo.New(),
 		health: health,
 	}
-	s.routes()
+	s.routes(dailyHandler)
 	return s
 }
 
@@ -33,8 +35,11 @@ func (s Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.http.ServeHTTP(w, r)
 }
 
-func (s *Server) routes() {
+func (s *Server) routes(dailyHandler *dailyhttp.Handler) {
 	s.http.GET("/", s.HealthCheck)
+	if dailyHandler != nil {
+		s.http.GET("/v1/balances/daily", dailyHandler.GetDailyBalances)
+	}
 }
 
 func (s *Server) Shutdown(ctx context.Context) error {

@@ -1,0 +1,103 @@
+# Especificação da Funcionalidade: API de Consulta de Saldo Diário por Período
+
+**Branch da funcionalidade**: `007-api-consulta-saldo-por-periodo`
+
+**Criado**: 2026-12-10
+
+**Status**: Implementada em 2026-12-10 — especificação **prescritiva**
+
+**Entrada**: [spec 006](../006-consulta-saldo-por-periodo/spec.md), [spec 002](../002-api-de-health/spec.md) e a decisão de CQRS registrada nesta spec
+
+> **Escopo**: adicionar um adaptador HTTP de entrada para `RetrieveBalanceByPeriodUseCase`. A projeção SQS, o caminho de escrita, o schema MySQL e o endpoint de health permanecem inalterados.
+
+## Contexto e Motivação
+
+O `balances-worker` é o **write side do read model**: consome eventos e materializa `daily_balances`. A spec 006 entregou o caso de uso de leitura (`RetrieveBalanceByPeriod`), mas sem borda de entrada — nenhum cliente conseguia consultar a série diária.
+
+Esta spec adota a **opção A de CQRS**: manter projeção e consulta no mesmo deploy, com modelos separados. O worker passa a ser, além de projetor, o **query service** do read model, expondo uma rota HTTP somente leitura.
+
+```text
+commands ──► balances-api ──► MySQL accounts/entries
+                                   │
+                                   │ eventos (SNS → SQS)
+                                   ▼
+                          balances-worker
+                          ├── consumer  → projeta daily_balances
+                          └── HTTP GET  → consulta daily_balances
+```
+
+## Cenários de Usuário e Testes *(obrigatório)*
+
+### US1 — Consultar a série diária via HTTP (Prioridade: P1)
+
+Como cliente de relatórios, quero consultar os saldos diários de uma conta em um período inclusivo, para montar séries temporais sem recalcular eventos.
+
+**Por que esta prioridade**: sem uma borda HTTP, o caso de uso da spec 006 não tem consumidor.
+
+**Teste independente**: chamar `GET /v1/balances/daily?account_id=1234&org_id=TN-Test&from=2024-12-01&to=2024-12-05` com um fake de `RetrieveBalanceByPeriodUseCase` e verificar o status, o corpo e os argumentos repassados ao caso de uso.
+
+**Cenários de aceitação**:
+
+1. **Dado** o servidor HTTP, **Quando** as rotas são registradas, **Então** existe `GET /v1/balances/daily` além de `GET /`.
+2. **Dado** `account_id`, `org_id`, `from` e `to`, **Quando** a requisição é válida, **Então** o handler chama `RetrieveBalanceByPeriod` com os valores convertidos.
+3. **Dado** `account_id` ausente, não numérico, zero ou negativo, **Quando** a requisição chega, **Então** responde `400` com código `ERR0001` ou `ERR0002` e não chama o caso de uso.
+4. **Dado** `org_id` vazio, **Quando** a requisição chega, **Então** responde `400` com `ERR0002` e não chama o caso de uso.
+5. **Dado** `from` ou `to` ausente ou fora de `YYYY-MM-DD`, **Quando** a requisição chega, **Então** responde `400` com `ERR0002` e não chama o caso de uso.
+6. **Dado** `from` posterior a `to`, **Quando** o caso de uso retorna `domain.ErrInvalidPeriod`, **Então** o handler responde `400` com `ERR0002`.
+7. **Dado** uma consulta com resultados, **Quando** o caso de uso retorna, **Então** responde `200` com `{"data":[{"date","account_id","org_id","balances","version"}]}` em ordem crescente de data.
+8. **Dado** `balances` com valores decimais, **Quando** o DTO é serializado, **Então** cada valor é uma string decimal, preservando precisão.
+9. **Dado** uma consulta sem resultados, **Quando** o caso de uso retorna slice vazio, **Então** responde `200` com `{"data":[]}`.
+10. **Dado** erro inesperado do caso de uso, **Quando** o handler recebe, **Então** registra a causa e responde `500` com `ERR0003` e mensagem genérica.
+11. **Dado** o consumer SQS e o health check, **Quando** esta spec é aplicada, **Então** ambos continuam funcionando sem alteração de contrato.
+
+### US2 — Manter o contrato HTTP estável (Prioridade: P2)
+
+Como consumidor da API, quero um contrato OpenAPI versionado para a rota de consulta.
+
+**Por que esta prioridade**: a rota passa a ser consumida por relatórios e clientes internos.
+
+**Teste independente**: validar `api/openapi.yaml` e comparar os schemas da rota com os testes do handler.
+
+**Cenários de aceitação**:
+
+1. **Dado** `api/openapi.yaml`, **Quando** lido, **Então** contém `/v1/balances/daily`, parâmetros, respostas `200`, `400` e `500`, e os schemas `DailyBalance` e `ErrorResponse`.
+2. **Dado** uma mudança no corpo de sucesso ou nos códigos de erro, **Quando** ela for proposta, **Então** a spec, o OpenAPI e os testes mudam no mesmo commit.
+
+### Casos Limite
+
+- `from` e `to` no mesmo dia retornam a série daquele dia.
+- Parâmetros de query desconhecidos são ignorados.
+- Métodos diferentes de `GET` não são registrados (o Echo responde `405`/`404`).
+- Períodos muito amplos não têm paginação nesta versão; o risco é registrado no plano.
+- O endpoint não tem autenticação nesta fase; `org_id` é explícito e o risco de acesso cruzado é registrado no plano.
+
+## Requisitos *(obrigatório)*
+
+### Requisitos Funcionais
+
+- **FR-001**: O servidor DEVE registrar `GET /v1/balances/daily`. *(US1)*
+- **FR-002**: O handler DEVE exigir `account_id` (`int64 > 0`), `org_id` não vazio, `from` e `to` em `YYYY-MM-DD`. *(US1)*
+- **FR-003**: O handler DEVE chamar `RetrieveBalanceByPeriodUseCase` com `accountID`, `orgID` e as datas convertidas. *(US1)*
+- **FR-004**: A resposta `200` DEVE ser `{"data": [...]}`, com `date`, `account_id`, `org_id`, `balances` e `version` por item. *(US1)*
+- **FR-005**: `balances` DEVE conter as três chaves canônicas (`available_balance`, `available_savings`, `hold_funds`) com valores string. *(US1)*
+- **FR-006**: Lista vazia DEVE responder `200` com `{"data":[]}`. *(US1)*
+- **FR-007**: Parâmetros inválidos DEVEM responder `400` com `ERR0001`/`ERR0002` e não chamar o caso de uso. *(US1)*
+- **FR-008**: `domain.ErrInvalidPeriod` DEVE responder `400` com `ERR0002`. *(US1)*
+- **FR-009**: Erro inesperado DEVE ser logado e responder `500` com `ERR0003` e mensagem genérica. *(US1)*
+- **FR-010**: O consumer SQS, o caminho de escrita e `GET /` NÃO DEVEM mudar. *(US1)*
+- **FR-011**: O contrato DEVE estar em `api/openapi.yaml`. *(US2)*
+
+### Entidades Principais
+
+| Entidade | Campos | Origem |
+|---|---|---|
+| `DailyBalance` (resposta) | `date`, `account_id`, `org_id`, `balances`, `version` | `domain.Balance` |
+| `ErrorResponse` | `code`, `error` | padrão do `balances-api` |
+
+## Critérios de Sucesso *(obrigatório)*
+
+- **SC-001**: Requisição válida retorna `200` e a série em ordem crescente de data.
+- **SC-002**: Todos os parâmetros inválidos retornam `400` sem chamar o caso de uso.
+- **SC-003**: Consulta sem resultados retorna `200` com `data: []`.
+- **SC-004**: `go build ./...`, `go test ./...`, `go vet ./...` e `make arch-check` passam.
+- **SC-005**: `GET /` e o consumer SQS mantêm o comportamento anterior.

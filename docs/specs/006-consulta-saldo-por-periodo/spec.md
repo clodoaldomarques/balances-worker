@@ -9,6 +9,8 @@
 **Entrada**: [spec 001](../001-processamento-de-eventos/spec.md) (US6, OBS-10, T040), `internal/core/daily/**` e `internal/adapters/outbound/mysql/**`
 
 > **Escopo**: implementar a consulta de saldos diários já declarada em `SELECT_BALANCES_BY_PERIOD`. Não altera o caminho de escrita, o contrato de eventos, o schema MySQL nem o endpoint de health.
+>
+> **Atualização posterior**: a [spec 007](../007-api-consulta-saldo-por-periodo/spec.md) expõe esta consulta via `GET /v1/balances/daily`. O caso de uso e a porta definidos aqui permanecem os mesmos.
 
 ## Contexto e Motivação
 
