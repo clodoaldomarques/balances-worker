@@ -188,7 +188,11 @@ Example response:
 }
 ```
 
-The endpoint is read-only, returns the period in ascending date order, and serializes decimal values as strings. `org_id` comes exclusively from `x-tenant`; the query parameter is ignored, so a caller cannot select another tenant. Errors use the same envelope as the Balances API:
+The endpoint is read-only, returns the period in ascending date order, and serializes decimal values as strings. The series is continuous from the first stored day to `to`: days without a stored balance repeat the previous balance and `version`, so a consumer never sees a hole caused only by the absence of an event. Days before the first stored day are not synthesized.
+
+For example, a query from `2026-12-01` to `2026-12-10` with rows only on `2026-12-05` and `2026-12-09` returns `05`, `06`, `07`, `08` with the balance of `05`, then `09` and `10` with the balance of `09`.
+
+`org_id` comes exclusively from `x-tenant`; the query parameter is ignored, so a caller cannot select another tenant. Errors use the same envelope as the Balances API:
 
 | Status | Code | When |
 |---|---|---|

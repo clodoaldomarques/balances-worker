@@ -18,6 +18,19 @@ O `balances-worker` é o **write side do read model**: consome eventos e materia
 
 Esta spec adota a **opção A de CQRS**: manter projeção e consulta no mesmo deploy, com modelos separados. O worker passa a ser, além de projetor, o **query service** do read model, expondo uma rota HTTP somente leitura.
 
+### Continuidade da série
+
+O read model só grava uma linha quando há movimentação (ou quando o caminho de escrita materializa as lacunas até o próximo evento). Por isso, uma consulta por período não pode devolver apenas as linhas persistidas: a série precisa ser **contínua** para que o consumidor não interprete um dia sem linha como ausência de saldo.
+
+A regra de leitura é:
+
+1. A série começa no **primeiro dia com registro dentro do período**. Dias anteriores ao primeiro registro não são inventados, pois não há saldo inicial para repetir.
+2. Cada dia seguinte sem registro repete o saldo (e a `version`) do último registro conhecido.
+3. Ao encontrar um novo registro, a repetição passa a usar os valores desse registro.
+4. A série termina no `to` do período, repetindo o último registro até lá.
+
+Exemplo: consulta de `2026-12-01` a `2026-12-10` com registros apenas em `2026-12-05` e `2026-12-09` retorna `05, 06, 07, 08` com o saldo de `05` e `09, 10` com o saldo de `09`. Os dias `01` a `04` não aparecem.
+
 ```text
 commands ──► balances-api ──► MySQL accounts/entries
                                    │
@@ -51,6 +64,8 @@ Como cliente de relatórios, quero consultar os saldos diários de uma conta em 
 9. **Dado** uma consulta sem resultados, **Quando** o caso de uso retorna slice vazio, **Então** responde `200` com `{"data":[]}`.
 10. **Dado** erro inesperado do caso de uso, **Quando** o handler recebe, **Então** registra a causa e responde `500` com `ERR0003` e mensagem genérica.
 11. **Dado** o consumer SQS e o health check, **Quando** esta spec é aplicada, **Então** ambos continuam funcionando sem alteração de contrato.
+12. **Dado** um período com registros apenas em alguns dias, **Quando** a consulta roda, **Então** a resposta contém todos os dias do primeiro registro até `to`, repetindo o último saldo nos dias sem movimentação.
+13. **Dado** um período cujo primeiro registro é posterior ao `from`, **Quando** a consulta roda, **Então** os dias entre `from` e o primeiro registro não são sintetizados.
 
 ### US2 — Manter o contrato HTTP estável (Prioridade: P2)
 
@@ -68,6 +83,9 @@ Como consumidor da API, quero um contrato OpenAPI versionado para a rota de cons
 ### Casos Limite
 
 - `from` e `to` no mesmo dia retornam a série daquele dia.
+- A repetição de saldo usa os mesmos valores e a mesma `version` do último registro; apenas a `date` muda.
+- Um período sem nenhum registro retorna `{"data":[]}`, sem sintetizar dias.
+- Um único registro no meio do período é repetido até `to`; os dias anteriores a ele não aparecem.
 - Parâmetros de query desconhecidos são ignorados.
 - Métodos diferentes de `GET` não são registrados (o Echo responde `405`/`404`).
 - Períodos muito amplos não têm paginação nesta versão; o risco é registrado no plano.
@@ -88,6 +106,7 @@ Como consumidor da API, quero um contrato OpenAPI versionado para a rota de cons
 - **FR-009**: Erro inesperado DEVE ser logado e responder `500` com `ERR0003` e mensagem genérica. *(US1)*
 - **FR-010**: O consumer SQS, o caminho de escrita e `GET /` NÃO DEVEM mudar. *(US1)*
 - **FR-011**: O contrato DEVE estar em `api/openapi.yaml`. *(US2)*
+- **FR-012**: A série retornada DEVE ser contínua do primeiro registro até `to`, repetindo o último saldo nos dias sem movimentação; dias anteriores ao primeiro registro NÃO DEVEM ser sintetizados. *(US1)*
 
 ### Entidades Principais
 
@@ -103,3 +122,4 @@ Como consumidor da API, quero um contrato OpenAPI versionado para a rota de cons
 - **SC-003**: Consulta sem resultados retorna `200` com `data: []`.
 - **SC-004**: `go build ./...`, `go test ./...`, `go vet ./...` e `make arch-check` passam.
 - **SC-005**: `GET /` e o consumer SQS mantêm o comportamento anterior.
+- **SC-006**: Uma consulta com registros em `05` e `09` de um período `01`–`10` retorna `05`–`10`, com os dias `06`–`08` iguais a `05` e o dia `10` igual a `09`.

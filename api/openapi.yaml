@@ -56,12 +56,15 @@ paths:
       summary: Consulta saldos diários por período
       description: >-
         Retorna a série diária de saldos de uma conta em um período inclusivo,
-        em ordem crescente de data. O período é normalizado para o dia de
-        calendário; `from` posterior a `to` retorna 400. A resposta sempre
-        contém as três chaves canônicas de `balances`, com valores decimais em
-        string para preservar precisão. O tenant vem exclusivamente do header
-        `x-tenant`; a query string não aceita `org_id`, o que impede acesso
-        cruzado entre organizações.
+        em ordem crescente de data. A série é contínua: começa no primeiro dia
+        com registro e repete o último saldo (e a `version`) em cada dia sem
+        movimentação até o próximo registro ou até `to`. Dias anteriores ao
+        primeiro registro não são sintetizados. O período é normalizado para o
+        dia de calendário; `from` posterior a `to` retorna 400. A resposta
+        sempre contém as três chaves canônicas de `balances`, com valores
+        decimais em string para preservar precisão. O tenant vem exclusivamente
+        do header `x-tenant`; a query string não aceita `org_id`, o que impede
+        acesso cruzado entre organizações.
       security:
         - bearerAuth: []
       parameters:
@@ -102,11 +105,61 @@ paths:
           example: '2024-12-05'
       responses:
         '200':
-          description: Série diária de saldos.
+          description: Série diária de saldos, contínua a partir do primeiro registro.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/DailyBalancesResponse'
+              example:
+                data:
+                  - date: '2026-12-05'
+                    account_id: 1234
+                    org_id: TN-Test
+                    balances:
+                      available_balance: '100'
+                      available_savings: '30'
+                      hold_funds: '0'
+                    version: 1
+                  - date: '2026-12-06'
+                    account_id: 1234
+                    org_id: TN-Test
+                    balances:
+                      available_balance: '100'
+                      available_savings: '30'
+                      hold_funds: '0'
+                    version: 1
+                  - date: '2026-12-07'
+                    account_id: 1234
+                    org_id: TN-Test
+                    balances:
+                      available_balance: '100'
+                      available_savings: '30'
+                      hold_funds: '0'
+                    version: 1
+                  - date: '2026-12-08'
+                    account_id: 1234
+                    org_id: TN-Test
+                    balances:
+                      available_balance: '100'
+                      available_savings: '30'
+                      hold_funds: '0'
+                    version: 1
+                  - date: '2026-12-09'
+                    account_id: 1234
+                    org_id: TN-Test
+                    balances:
+                      available_balance: '200'
+                      available_savings: '30'
+                      hold_funds: '0'
+                    version: 2
+                  - date: '2026-12-10'
+                    account_id: 1234
+                    org_id: TN-Test
+                    balances:
+                      available_balance: '200'
+                      available_savings: '30'
+                      hold_funds: '0'
+                    version: 2
         '400':
           description: Parâmetro ausente, inválido ou período invertido.
           content:

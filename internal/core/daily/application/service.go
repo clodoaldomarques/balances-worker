@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"sort"
 	"time"
 
 	"github.com/clodoaldomarques/balances-worker/internal/core/daily/domain"
@@ -154,6 +155,13 @@ func buildFillBalance(i int, old, new domain.Balance) domain.Balance {
 // organization in an inclusive calendar-day period. The period is normalized
 // to the day granularity used by daily_balances, so callers may pass any time
 // within the first and last days.
+//
+// The read model only stores rows for days that had a movement or that were
+// materialized by the write path. To make the series continuous, the returned
+// slice starts at the first stored day and repeats its balance on every
+// following day until the next stored row (or the final date). Days before the
+// first stored row are not synthesized: without a starting balance there is
+// nothing to carry forward.
 func (s Service) RetrieveBalanceByPeriod(ctx context.Context, accountID int64, orgID string, initialDate, finalDate time.Time) ([]domain.Balance, error) {
 	initialDate = domain.Day(initialDate)
 	finalDate = domain.Day(finalDate)
@@ -162,5 +170,44 @@ func (s Service) RetrieveBalanceByPeriod(ctx context.Context, accountID int64, o
 		return nil, domain.ErrInvalidPeriod
 	}
 
-	return s.r.RetrieveBalanceByPeriod(ctx, accountID, orgID, initialDate, finalDate)
+	balances, err := s.r.RetrieveBalanceByPeriod(ctx, accountID, orgID, initialDate, finalDate)
+	if err != nil {
+		return nil, err
+	}
+
+	return fillDailyGaps(balances, finalDate), nil
+}
+
+// fillDailyGaps extends the stored series to every calendar day between the
+// first stored row and finalDate, repeating the most recent balance when a day
+// has no row. The repository already returns rows ordered by date, but the
+// slice is sorted defensively before the walk.
+func fillDailyGaps(balances []domain.Balance, finalDate time.Time) []domain.Balance {
+	if len(balances) == 0 {
+		return balances
+	}
+
+	rows := make([]domain.Balance, len(balances))
+	copy(rows, balances)
+	sort.SliceStable(rows, func(i, j int) bool {
+		return rows[i].Date.Before(rows[j].Date)
+	})
+
+	filled := make([]domain.Balance, 0, len(rows))
+	for i, row := range rows {
+		filled = append(filled, row)
+
+		next := finalDate.AddDate(0, 0, 1)
+		if i+1 < len(rows) {
+			next = rows[i+1].Date
+		}
+
+		for day := row.Date.AddDate(0, 0, 1); day.Before(next); day = day.AddDate(0, 0, 1) {
+			gap := row
+			gap.Date = day
+			filled = append(filled, gap)
+		}
+	}
+
+	return filled
 }

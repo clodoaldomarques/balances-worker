@@ -16,6 +16,8 @@
 | Preencher as três chaves canônicas com `"0"` quando ausentes | Resposta estável mesmo para linhas antigas/incompletas | Repassar apenas o mapa persistido |
 | Erro interno com mensagem genérica | Evita vazar detalhes de SQL/conexão | Repassar `err.Error()` ao cliente |
 | Códigos `ERR0001`/`ERR0002`/`ERR0003` | Segue o envelope do `balances-api` | Códigos novos por recurso |
+| Preencher lacunas na leitura, no caso de uso | Mantém o read model enxuto e garante série contínua mesmo sem evento diário | Materializar todos os dias na escrita (já feito parcialmente) ou no SQL |
+| Começar a série no primeiro registro do período | Sem saldo inicial não há valor confiável para os dias anteriores | Repetir o primeiro saldo para trás, preenchendo desde `from` |
 | Sem autenticação nesta fase | Mantém o escopo da opção A; endpoint tratado como interno | Adicionar middleware de tenant agora |
 
 ## Contrato HTTP
@@ -52,6 +54,16 @@ GET /v1/balances/daily?account_id=1234&org_id=TN-Test&from=2024-12-01&to=2024-12
 ```
 
 Lista vazia: `{"data":[]}`.
+
+### Continuidade
+
+Depois de consultar o repositório, o caso de uso percorre as linhas ordenadas e insere uma cópia do último saldo para cada dia sem registro, até o próximo registro ou até `to`. A `version` acompanha o saldo repetido. Dias anteriores ao primeiro registro não são criados.
+
+```text
+registros: 05, 09        período: 01..10
+resposta:  05, 06, 07, 08, 09, 10
+            └─ saldo de 05 ─┘  └ saldo de 09 ┘
+```
 
 ### Erros
 

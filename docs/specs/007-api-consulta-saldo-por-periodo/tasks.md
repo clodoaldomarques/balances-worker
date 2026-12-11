@@ -37,6 +37,13 @@
 - [x] T018 [P] Atualizar o README com a API de consulta
 - [x] T019 Rodar `go build ./...`, `go test ./...`, `go vet ./...` e `make arch-check`
 
+## Fase 5: Continuidade da série
+
+- [x] T020 [US1] Preencher lacunas na leitura, do primeiro registro até `to`, repetindo o último saldo
+- [x] T021 [US1] Não sintetizar dias anteriores ao primeiro registro e manter período vazio como `[]`
+- [x] T022 [US1] Testar lacunas internas, lacuna final, registro único e série vazia
+- [x] T023 [P] Documentar a regra na spec, no plano e no OpenAPI
+
 ## Checkpoint
 
 `GET /v1/balances/daily` responde a série diária do read model, com contrato OpenAPI, erros padronizados e testes determinísticos; projeção, escrita e health permanecem inalterados.

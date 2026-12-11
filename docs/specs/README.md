@@ -69,7 +69,7 @@ Cada funcionalidade segue o formato Spec Kit:
 
 `go build ./...`, `go test ./...`, `go vet ./...` e `make arch-check` passam. A guarda arquitetural falha com arquivo e linha quando um import proibido é introduzido artificialmente (SC-007). Detalhes das verificações em [`005-hexagonal-adapters/spec.md`](005-hexagonal-adapters/spec.md#implementação).
 
-A consulta por período da spec 006 tem testes determinísticos com fake in-memory (core) e `go-sqlmock` (adapter MySQL), sem depender de banco real. A borda HTTP da spec 007 tem testes de handler e de rota, além do contrato em `api/openapi.yaml`. A spec 008 cobre ausência de tenant, precedência do header sobre `org_id`, envelope de erros e regressão do health; a exposição no Kong e os manifests Kubernetes são validados no `infra-local` e por `kubectl --dry-run`.
+A consulta por período da spec 006 tem testes determinísticos com fake in-memory (core) e `go-sqlmock` (adapter MySQL), sem depender de banco real. A borda HTTP da spec 007 tem testes de handler e de rota, além do contrato em `api/openapi.yaml`. A spec 008 cobre ausência de tenant, precedência do header sobre `org_id`, envelope de erros e regressão do health; a exposição no Kong e os manifests Kubernetes são validados no `infra-local` e por `kubectl --dry-run`. A continuidade da série da spec 007 é testada no caso de uso com fake in-memory e repositório mockado: lacunas internas, lacuna final, registro único e série vazia.
 
 ## Uso para estudo
 

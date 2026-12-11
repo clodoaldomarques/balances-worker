@@ -114,7 +114,7 @@ func TestServiceWithInMemoryPorts(t *testing.T) {
 }
 
 func TestRetrieveBalanceByPeriodWithInMemoryPorts(t *testing.T) {
-	t.Run("returns balances in the inclusive period ordered by date", func(t *testing.T) {
+	t.Run("returns balances in the inclusive period ordered by date and fills gaps", func(t *testing.T) {
 		repo := newInMemoryRepository()
 		repo.saved = append(repo.saved,
 			buildContractBalance("2024-12-10"),
@@ -132,9 +132,17 @@ func TestRetrieveBalanceByPeriodWithInMemoryPorts(t *testing.T) {
 		)
 
 		require.NoError(t, err)
-		require.Len(t, got, 2)
-		assert.Equal(t, "2024-12-01", got[0].Date.Format("2006-01-02"))
-		assert.Equal(t, "2024-12-05", got[1].Date.Format("2006-01-02"))
+		require.Len(t, got, 5)
+		for i, wantDate := range []string{
+			"2024-12-01",
+			"2024-12-02",
+			"2024-12-03",
+			"2024-12-04",
+			"2024-12-05",
+		} {
+			assert.Equal(t, wantDate, got[i].Date.Format("2006-01-02"), "date at index %d", i)
+			assert.Equal(t, decimal.NewFromInt(10), got[i].Balances[domain.AvailableBalance], "balance at index %d", i)
+		}
 	})
 
 	t.Run("returns an empty non-nil slice when the period has no balances", func(t *testing.T) {
