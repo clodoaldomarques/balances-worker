@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/clodoaldomarques/balances-worker/config"
-	dailyhttp "github.com/clodoaldomarques/balances-worker/internal/adapters/inbound/http/daily"
 	"github.com/clodoaldomarques/balances-worker/internal/adapters/inbound/http/server"
 	sqsadapter "github.com/clodoaldomarques/balances-worker/internal/adapters/inbound/sqs"
 	mysqladapter "github.com/clodoaldomarques/balances-worker/internal/adapters/outbound/mysql"
@@ -55,8 +54,7 @@ func main() {
 	queue := sqsadapter.NewHandler(ctx, sqsClient, c.BalancesSQSQueue, 10, 1)
 	useCase := application.NewService(repository)
 	consumer := sqsadapter.NewConsumer(queue, useCase)
-	dailyHandler := dailyhttp.New(useCase)
-	s := server.New(healthCheckers{queue, repository}, dailyHandler)
+	s := server.New(healthCheckers{queue, repository})
 
 	go consumer.Start()
 	go func() {

@@ -3,7 +3,6 @@ package application
 import (
 	"context"
 	"errors"
-	"sort"
 	"testing"
 	"time"
 
@@ -113,128 +112,6 @@ func TestServiceWithInMemoryPorts(t *testing.T) {
 	})
 }
 
-func TestRetrieveBalanceByPeriodWithInMemoryPorts(t *testing.T) {
-	t.Run("returns balances in the inclusive period ordered by date and fills gaps", func(t *testing.T) {
-		repo := newInMemoryRepository()
-		repo.saved = append(repo.saved,
-			buildContractBalance("2024-12-10"),
-			buildContractBalance("2024-12-05"),
-			buildContractBalance("2024-12-01"),
-		)
-		uc := NewService(repo)
-
-		got, err := uc.RetrieveBalanceByPeriod(
-			context.Background(),
-			1234,
-			"TN-Test",
-			parseContractDate("2024-12-01"),
-			parseContractDate("2024-12-05"),
-		)
-
-		require.NoError(t, err)
-		require.Len(t, got, 5)
-		for i, wantDate := range []string{
-			"2024-12-01",
-			"2024-12-02",
-			"2024-12-03",
-			"2024-12-04",
-			"2024-12-05",
-		} {
-			assert.Equal(t, wantDate, got[i].Date.Format("2006-01-02"), "date at index %d", i)
-			assert.Equal(t, decimal.NewFromInt(10), got[i].Balances[domain.AvailableBalance], "balance at index %d", i)
-		}
-	})
-
-	t.Run("returns an empty non-nil slice when there is no balance before or inside the period", func(t *testing.T) {
-		repo := newInMemoryRepository()
-		uc := NewService(repo)
-
-		got, err := uc.RetrieveBalanceByPeriod(
-			context.Background(),
-			1234,
-			"TN-Test",
-			parseContractDate("2024-12-10"),
-			parseContractDate("2024-12-20"),
-		)
-
-		require.NoError(t, err)
-		require.NotNil(t, got)
-		assert.Empty(t, got)
-	})
-
-	t.Run("fills the period with the last balance before it", func(t *testing.T) {
-		repo := newInMemoryRepository()
-		repo.saved = append(repo.saved, buildContractBalance("2024-11-01"))
-		uc := NewService(repo)
-
-		got, err := uc.RetrieveBalanceByPeriod(
-			context.Background(),
-			1234,
-			"TN-Test",
-			parseContractDate("2024-12-01"),
-			parseContractDate("2024-12-10"),
-		)
-
-		require.NoError(t, err)
-		require.Len(t, got, 10)
-		for i, row := range got {
-			assert.Equal(t, parseContractDate("2024-12-01").AddDate(0, 0, i), row.Date, "date at index %d", i)
-			assert.Equal(t, decimal.NewFromInt(10), row.Balances[domain.AvailableBalance], "balance at index %d", i)
-		}
-	})
-
-	t.Run("normalizes times to the calendar day", func(t *testing.T) {
-		repo := newInMemoryRepository()
-		repo.saved = append(repo.saved, buildContractBalance("2024-12-05"))
-		uc := NewService(repo)
-
-		got, err := uc.RetrieveBalanceByPeriod(
-			context.Background(),
-			1234,
-			"TN-Test",
-			parseContractDate("2024-12-05").Add(23*time.Hour),
-			parseContractDate("2024-12-05").Add(time.Hour),
-		)
-
-		require.NoError(t, err)
-		require.Len(t, got, 1)
-		assert.Equal(t, "2024-12-05", got[0].Date.Format("2006-01-02"))
-	})
-
-	t.Run("rejects an inverted period without querying", func(t *testing.T) {
-		repo := newInMemoryRepository()
-		uc := NewService(repo)
-
-		got, err := uc.RetrieveBalanceByPeriod(
-			context.Background(),
-			1234,
-			"TN-Test",
-			parseContractDate("2024-12-06"),
-			parseContractDate("2024-12-05"),
-		)
-
-		assert.Nil(t, got)
-		assert.ErrorIs(t, err, domain.ErrInvalidPeriod)
-	})
-
-	t.Run("propagates repository errors", func(t *testing.T) {
-		repo := newInMemoryRepository()
-		repo.err = errors.New("query failed")
-		uc := NewService(repo)
-
-		got, err := uc.RetrieveBalanceByPeriod(
-			context.Background(),
-			1234,
-			"TN-Test",
-			parseContractDate("2024-12-01"),
-			parseContractDate("2024-12-05"),
-		)
-
-		assert.Nil(t, got)
-		assert.EqualError(t, err, "query failed")
-	})
-}
-
 type inMemoryRepository struct {
 	saved   []domain.Balance
 	updates int
@@ -275,45 +152,6 @@ func (r *inMemoryRepository) RetrieveLastBalance(ctx context.Context, accountID 
 		}
 	}
 	return last, nil
-}
-
-func (r *inMemoryRepository) RetrieveLastBalanceBefore(ctx context.Context, accountID int64, orgID string, date time.Time) (domain.Balance, bool, error) {
-	if r.err != nil {
-		return domain.Balance{}, false, r.err
-	}
-
-	var last domain.Balance
-	found := false
-	for _, b := range r.saved {
-		if b.AccountID != accountID || b.OrgID != orgID || !b.Date.Before(date) {
-			continue
-		}
-		if !found || b.Date.After(last.Date) {
-			last = b
-			found = true
-		}
-	}
-	return last, found, nil
-}
-
-func (r *inMemoryRepository) RetrieveBalanceByPeriod(ctx context.Context, accountID int64, orgID string, initialDate, finalDate time.Time) ([]domain.Balance, error) {
-	if r.err != nil {
-		return nil, r.err
-	}
-	balances := make([]domain.Balance, 0)
-	for _, b := range r.saved {
-		if b.AccountID != accountID || b.OrgID != orgID {
-			continue
-		}
-		if b.Date.Before(initialDate) || b.Date.After(finalDate) {
-			continue
-		}
-		balances = append(balances, b)
-	}
-	sort.Slice(balances, func(i, j int) bool {
-		return balances[i].Date.Before(balances[j].Date)
-	})
-	return balances, nil
 }
 
 func buildContractBalance(d string) domain.Balance {

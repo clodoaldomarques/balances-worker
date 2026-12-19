@@ -7,9 +7,7 @@ import (
 	"net/http"
 
 	httpadapter "github.com/clodoaldomarques/balances-worker/internal/adapters/inbound/http"
-	dailyhttp "github.com/clodoaldomarques/balances-worker/internal/adapters/inbound/http/daily"
 	"github.com/clodoaldomarques/balances-worker/internal/core/daily/ports"
-	"github.com/clodoaldomarques/core-sdk/pkg/auth"
 	"github.com/labstack/echo/v4"
 )
 
@@ -18,16 +16,15 @@ type Server struct {
 	health ports.HealthChecker
 }
 
-// New receives the health port and the daily-balance query handler from the
-// composition root. The query handler is optional so tests can mount the
-// server in health-only mode.
-func New(health ports.HealthChecker, dailyHandler *dailyhttp.Handler) *Server {
+// New receives the health port from the composition root. The worker no longer
+// exposes a business HTTP API; only the health probe remains.
+func New(health ports.HealthChecker) *Server {
 	s := &Server{
 		http:   echo.New(),
 		health: health,
 	}
 	s.http.HTTPErrorHandler = s.handleError
-	s.routes(dailyHandler)
+	s.routes()
 	return s
 }
 
@@ -39,21 +36,12 @@ func (s Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.http.ServeHTTP(w, r)
 }
 
-func (s *Server) routes(dailyHandler *dailyhttp.Handler) {
-	// The gateway validates the JWT and injects x-tenant. The service still
-	// requires the header as defense in depth; only the health probe is public.
-	s.http.Use(auth.InterceptorWithConfig(auth.InterceptorConfig{
-		SkipPaths: []string{"/"},
-	}))
-
+func (s *Server) routes() {
 	s.http.GET("/", s.HealthCheck)
-	if dailyHandler != nil {
-		s.http.GET("/v1/balances/daily", dailyHandler.GetDailyBalances)
-	}
 }
 
 // handleError keeps the API error envelope consistent for failures produced by
-// middleware (401/403) and by Echo itself (404/405).
+// Echo itself (404/405).
 func (s *Server) handleError(err error, c echo.Context) {
 	if c.Response().Committed {
 		return

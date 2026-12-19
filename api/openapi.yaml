@@ -1,28 +1,22 @@
 openapi: 3.1.0
 info:
   title: Balances Worker
-  version: 1.1.0
-  summary: Projeção e consulta de saldos diários.
+  version: 2.0.0
+  summary: Projeção de saldos diários.
   description: >-
-    O balances-worker consome lançamentos do SQS, atualiza o saldo diário no
-    MySQL (write side do read model) e expõe uma API HTTP somente leitura sobre
-    `daily_balances`. A rota é publicada pelo Kong, que valida o JWT e injeta o
-    header confiável `x-tenant`; o serviço usa esse tenant como `org_id` e
-    rejeita chamadas sem ele. Chamadas diretas ao worker precisam enviar
-    `x-tenant` e devem ficar restritas à rede interna.
+    O balances-worker consome lançamentos do SQS e atualiza o saldo diário no
+    MySQL (write side do read model `daily_balances`). A consulta HTTP do read
+    model foi movida para o balances-api; o worker mantém apenas o endpoint de
+    health local, fora do Kong.
   contact:
     name: Clodoaldo Marques
     url: https://github.com/clodoaldomarques/balances-worker
 servers:
-  - url: http://192.168.49.2:30080/balances-worker
-    description: Kong local (JWT obrigatório; x-tenant injetado pelo gateway)
   - url: http://localhost:5000
-    description: Serviço direto (make run / docker-compose; requer x-tenant)
+    description: Serviço direto (make run / docker-compose; health local)
 tags:
   - name: health
     description: Verificação de disponibilidade
-  - name: balances
-    description: Consulta do read model de saldos diários
 paths:
   /:
     get:
@@ -48,218 +42,8 @@ paths:
                   data:
                     type: string
                     example: Server is up and running
-  /v1/balances/daily:
-    get:
-      tags:
-        - balances
-      operationId: getDailyBalances
-      summary: Consulta saldos diários por período
-      description: >-
-        Retorna a série diária de saldos de uma conta em um período inclusivo,
-        em ordem crescente de data. A série é contínua: quando existe saldo
-        anterior ao `from`, ele é a semente e a série começa no `from`,
-        repetindo esse saldo até o primeiro registro do período (ou até `to`,
-        se não houver registro). Sem saldo anterior, a série começa no primeiro
-        registro e os dias anteriores não são sintetizados. Em ambos os casos,
-        cada dia sem movimentação repete o último saldo e a `version` até o
-        próximo registro. O período é normalizado para o dia de calendário;
-        `from` posterior a `to` retorna 400. A resposta sempre contém as três
-        chaves canônicas de `balances`, com valores decimais em string para
-        preservar precisão. O tenant vem exclusivamente do header `x-tenant`;
-        a query string não aceita `org_id`, o que impede acesso cruzado entre
-        organizações.
-      security:
-        - bearerAuth: []
-      parameters:
-        - name: x-tenant
-          in: header
-          required: true
-          description: >-
-            Tenant confiável injetado pelo Kong a partir do JWT. Em chamadas
-            diretas ao serviço, envie o `org_id` desejado explicitamente.
-          schema:
-            type: string
-            minLength: 1
-          example: TN-Test
-        - name: account_id
-          in: query
-          required: true
-          description: Identificador numérico da conta.
-          schema:
-            type: integer
-            format: int64
-            minimum: 1
-          example: 1234
-        - name: from
-          in: query
-          required: true
-          description: Primeiro dia do período, inclusive.
-          schema:
-            type: string
-            format: date
-          example: '2024-12-01'
-        - name: to
-          in: query
-          required: true
-          description: Último dia do período, inclusive.
-          schema:
-            type: string
-            format: date
-          example: '2024-12-05'
-      responses:
-        '200':
-          description: Série diária de saldos, contínua a partir do primeiro registro.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DailyBalancesResponse'
-              example:
-                data:
-                  - date: '2026-12-05'
-                    account_id: 1234
-                    org_id: TN-Test
-                    balances:
-                      available_balance: '100'
-                      available_savings: '30'
-                      hold_funds: '0'
-                    version: 1
-                  - date: '2026-12-06'
-                    account_id: 1234
-                    org_id: TN-Test
-                    balances:
-                      available_balance: '100'
-                      available_savings: '30'
-                      hold_funds: '0'
-                    version: 1
-                  - date: '2026-12-07'
-                    account_id: 1234
-                    org_id: TN-Test
-                    balances:
-                      available_balance: '100'
-                      available_savings: '30'
-                      hold_funds: '0'
-                    version: 1
-                  - date: '2026-12-08'
-                    account_id: 1234
-                    org_id: TN-Test
-                    balances:
-                      available_balance: '100'
-                      available_savings: '30'
-                      hold_funds: '0'
-                    version: 1
-                  - date: '2026-12-09'
-                    account_id: 1234
-                    org_id: TN-Test
-                    balances:
-                      available_balance: '200'
-                      available_savings: '30'
-                      hold_funds: '0'
-                    version: 2
-                  - date: '2026-12-10'
-                    account_id: 1234
-                    org_id: TN-Test
-                    balances:
-                      available_balance: '200'
-                      available_savings: '30'
-                      hold_funds: '0'
-                    version: 2
-        '400':
-          description: Parâmetro ausente, inválido ou período invertido.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                code: ERR0002
-                error: from must be in YYYY-MM-DD format
-        '401':
-          description: Header `x-tenant` ausente.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                code: ERR0004
-                error: missing tenant
-        '403':
-          description: Tenant não corresponde ao recurso acessado.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                code: ERR0005
-                error: tenant mismatch
-        '500':
-          description: Erro inesperado ao consultar o read model.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-              example:
-                code: ERR0003
-                error: internal server error
 components:
-  securitySchemes:
-    bearerAuth:
-      type: http
-      scheme: bearer
-      bearerFormat: JWT
-      description: >-
-        JWT validado pelo Kong. O gateway remove headers de identidade do
-        cliente e injeta `x-tenant` a partir do consumidor autenticado.
   schemas:
-    DailyBalancesResponse:
-      type: object
-      required:
-        - data
-      properties:
-        data:
-          type: array
-          items:
-            $ref: '#/components/schemas/DailyBalance'
-    DailyBalance:
-      type: object
-      required:
-        - date
-        - account_id
-        - org_id
-        - balances
-        - version
-      properties:
-        date:
-          type: string
-          format: date
-          example: '2024-12-01'
-        account_id:
-          type: integer
-          format: int64
-          example: 1234
-        org_id:
-          type: string
-          example: TN-Test
-        balances:
-          type: object
-          required:
-            - available_balance
-            - available_savings
-            - hold_funds
-          properties:
-            available_balance:
-              type: string
-              example: '120.75'
-            available_savings:
-              type: string
-              example: '30'
-            hold_funds:
-              type: string
-              example: '5'
-          additionalProperties:
-            type: string
-        version:
-          type: integer
-          format: int64
-          example: 2
     ErrorResponse:
       type: object
       required:

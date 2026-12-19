@@ -15,8 +15,6 @@ cmd/main.go (composition root)
         │                                        ──► ports.ProcessBalanceEventUseCase
         │                                        ──► ports.HealthChecker
         │
-        ├── internal/adapters/inbound/http/daily  ──► ports.RetrieveBalanceByPeriodUseCase
-        │
         ├── internal/adapters/inbound/http/server ──► ports.HealthChecker
         │
         └── internal/adapters/outbound/mysql     ──► ports.DailyBalanceRepository
@@ -33,7 +31,6 @@ internal/core/daily/domain      ──► (somente bibliotecas de domínio)
 |---|---|---|
 | `ProcessBalanceEventUseCase` | entrada | `internal/core/daily/ports/inbound.go` |
 | `BalanceEventQueue` | entrada | `internal/core/daily/ports/inbound.go` |
-| `RetrieveBalanceByPeriodUseCase` | entrada | `internal/core/daily/ports/inbound.go` |
 | `DailyBalanceRepository` | saída | `internal/core/daily/ports/outbound.go` |
 | `HealthChecker` | saída | `internal/core/daily/ports/outbound.go` |
 
@@ -41,7 +38,7 @@ internal/core/daily/domain      ──► (somente bibliotecas de domínio)
 
 ## Composição
 
-`cmd/main.go` é o único lugar que conhece adapters concretos e `config`. Ele cria config, cliente SQS, conexão MySQL, repositório, caso de uso, consumer, handler de consulta e servidor uma única vez, injetando as dependências. No shutdown, fecha o pool MySQL e o adapter SQS. Nenhum adapter chama `config.New()` nem constrói outros adapters.
+`cmd/main.go` é o único lugar que conhece adapters concretos e `config`. Ele cria config, cliente SQS, conexão MySQL, repositório, caso de uso, consumer e servidor uma única vez, injetando as dependências. A consulta de saldos diários pertence ao `balances-api`. No shutdown, fecha o pool MySQL e o adapter SQS. Nenhum adapter chama `config.New()` nem constrói outros adapters.
 
 ## Borda HTTP e tenant
 

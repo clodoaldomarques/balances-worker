@@ -4,11 +4,11 @@
 
 ## Overview
 
-Balances Worker is a Go-based background service responsible for processing balance-related events, generating the daily balance report and exposing a read-only query API over the daily balances.
+Balances Worker is a Go-based background service responsible for processing balance-related events and generating the daily balance report.
 
 The project complements the Balances API by moving report processing away from the synchronous application flow and into a dedicated worker.
 
-This separation allows the processing workload to evolve independently from the API responsible for balance operations. In CQRS terms, the API is the command side, while the worker builds and serves the read model (`daily_balances`).
+This separation allows the processing workload to evolve independently from the API responsible for balance operations. In CQRS terms, the API is the command side and also serves daily balance queries, while the worker builds the read model (`daily_balances`).
 
 ## Architecture
 
@@ -50,7 +50,6 @@ The service is responsible for:
 - Processing balance-related events
 - Executing background processing
 - Generating the daily balance report
-- Exposing daily balance queries over HTTP
 - Isolating report processing from the API lifecycle
 
 ## Why a Worker?
@@ -84,7 +83,7 @@ This architecture allows the API and reporting workload to scale independently.
 balances-worker/
 │
 ├── api/
-│   └── openapi.yaml              # health + consulta de saldos diários
+│   └── openapi.yaml              # health
 │
 ├── cmd/
 │   └── main.go                   # composition root
@@ -95,11 +94,11 @@ balances-worker/
 ├── internal/
 │   ├── core/daily/
 │   │   ├── domain/               # Balance, Event, regras de cálculo
-│   │   ├── application/          # projeção + consulta
+│   │   ├── application/          # projeção
 │   │   └── ports/                # portas e mocks
 │   └── adapters/
 │       ├── inbound/sqs/          # consumer de eventos
-│       ├── inbound/http/         # health + API de consulta
+│       ├── inbound/http/         # health
 │       └── outbound/mysql/       # repositório de saldos
 │
 ├── scripts/
@@ -120,7 +119,7 @@ Contains the business rules and the driving/driven ports. The core does not impo
 
 ### `internal/adapters/`
 
-Contains the inbound adapters (SQS consumer and HTTP API) and the outbound MySQL repository. The composition root is `cmd/main.go`.
+Contains the inbound adapters (SQS consumer and HTTP health) and the outbound MySQL repository. The composition root is `cmd/main.go`.
 
 ### `scripts/docker/`
 
@@ -152,60 +151,11 @@ The worker follows a background-processing model:
 
 This model separates event ingestion from report generation and allows processing to happen independently of the API request lifecycle.
 
-## Query API (read model)
+## Query API
 
-The worker also serves the daily balance read model over HTTP. The route is published by the Kong gateway, which validates the JWT and injects the trusted tenant:
+The daily balance query endpoint moved to the Balances API so the worker only owns background processing. The read model query is now served at `/balances-api/v1/balances/daily` through Kong; see the Balances API OpenAPI contract for parameters, response shape, gap-filling behavior and error codes.
 
-```http
-GET /balances-worker/v1/balances/daily?account_id=1234&from=2024-12-01&to=2024-12-05
-Authorization: Bearer <jwt>
-```
-
-Direct calls to the worker (Docker Compose or local run) must send the tenant explicitly:
-
-```http
-GET /v1/balances/daily?account_id=1234&from=2024-12-01&to=2024-12-05
-x-tenant: TN-Test
-```
-
-Example response:
-
-```json
-{
-  "data": [
-    {
-      "date": "2024-12-01",
-      "account_id": 1234,
-      "org_id": "TN-Test",
-      "balances": {
-        "available_balance": "120.75",
-        "available_savings": "30",
-        "hold_funds": "5"
-      },
-      "version": 2
-    }
-  ]
-}
-```
-
-The endpoint is read-only, returns the period in ascending date order, and serializes decimal values as strings. The series is continuous: days without a stored balance repeat the previous balance and `version`, so a consumer never sees a hole caused only by the absence of an event.
-
-If the account has a balance before `from`, that balance is the seed and the series starts at `from`. This also means a period with no stored rows returns the carried balance for every day instead of `[]`. Without a previous balance, the series starts at the first stored day and earlier days are not synthesized.
-
-For example, with a balance on `2026-11-01` and rows on `2026-12-05` and `2026-12-09`, a query from `2026-12-01` to `2026-12-10` returns `01`–`04` with the balance of `11-01`, `05`–`08` with the balance of `05`, then `09`–`10` with the balance of `09`. Without the `11-01` balance, the same query starts at `05`.
-
-`org_id` comes exclusively from `x-tenant`; the query parameter is ignored, so a caller cannot select another tenant. Errors use the same envelope as the Balances API:
-
-| Status | Code | When |
-|---|---|---|
-| `400` | `ERR0001` | `account_id` is not numeric |
-| `400` | `ERR0002` | missing/invalid parameter or inverted period |
-| `401` | `ERR0004` | missing `x-tenant` |
-| `403` | `ERR0005` | tenant does not own the resource |
-| `404`/`405` | `ERR0006` | unknown route or method |
-| `500` | `ERR0003` | unexpected server-side failure |
-
-> **Security note**: `x-tenant` is only trustworthy behind the Kong gateway, which removes client-supplied identity headers and injects the tenant from the validated JWT. Keep the worker Service as `ClusterIP` (or restrict the local port) so direct callers cannot forge the header. The local Kong uses a shared HS256 secret for demo tenants; do not reuse it in production.
+The worker keeps only its local health probe (`GET /`). It does not expose a business HTTP API and is not routed by Kong.
 
 ## Technology Stack
 
@@ -304,8 +254,7 @@ This starts MySQL, LocalStack (SQS queue + DLQ, SNS topic and subscription) and 
 
 | Service | URL |
 |---|---|
-| Balances Worker | http://localhost:5000 |
-| Daily balances query | http://localhost:5000/v1/balances/daily (requires `x-tenant`) |
+| Balances Worker (health) | http://localhost:5000 |
 | MySQL | localhost:3306 |
 | LocalStack | http://localhost:4566 |
 
@@ -329,18 +278,11 @@ make destroy
 make restart
 ```
 
-The `infra-local` repository provisions MySQL, LocalStack, the secrets and the Kong gateway. After `make apps` there, the worker runs as `balances-worker:5000` (ClusterIP) and is reachable only through Kong:
-
-```http
-GET http://<minikube-ip>:30080/balances-worker/v1/balances/daily?...
-Authorization: Bearer <jwt>
-```
-
-The Kong route is secured with the `jwt` plugin and the `request-transformer` plugin, which strips client identity headers and injects `x-tenant` from the authenticated consumer.
+The `infra-local` repository provisions MySQL, LocalStack, the secrets and the Kong gateway. After `make apps` there, the worker runs as `balances-worker:5000` (ClusterIP) for background processing; its health probe stays local and it has no Kong route. Daily balance queries are served by the Balances API through Kong at `/balances-api/v1/balances/daily`.
 
 ## Versioning
 
-This repository follows Semantic Versioning. The first public release was `v1.0.0`; the current release is `v1.1.0`, which adds the continuous balance series (gap filling and carry-over from the last balance before the period). Tag pushes build and publish the image `clodoaldomarques/balances-worker:<version>`. The OpenAPI contract in `api/openapi.yaml` uses the same version.
+This repository follows Semantic Versioning. The first public release was `v1.0.0`; `v1.1.0` added the continuous balance series. The current release is `v2.0.0`, which removes the daily balance query endpoint (moved to the Balances API); the worker keeps only the background projection and local health probe. Tag pushes build and publish the image `clodoaldomarques/balances-worker:<version>`. The OpenAPI contract in `api/openapi.yaml` uses the same version.
 
 ## Design Principles
 
@@ -349,13 +291,13 @@ The project follows several principles commonly used in distributed backend syst
 - **Single responsibility** — report processing is isolated in a dedicated service.
 - **Asynchronous execution** — background workloads do not need to block API requests.
 - **Service isolation** — reporting concerns are separated from balance operations.
-- **CQRS** — the API owns the write model; the worker projects and serves the daily balance read model.
+- **CQRS** — the API owns the write model and serves queries; the worker projects the daily balance read model.
 - **Scalability** — worker instances can potentially be scaled independently from the API.
 - **Maintainability** — worker-specific logic remains isolated from other services.
 
 ## Project Status
 
-This project is part of my Go backend engineering portfolio and demonstrates the implementation of a dedicated worker for asynchronous balance-event processing, daily reporting and read-model queries.
+This project is part of my Go backend engineering portfolio and demonstrates the implementation of a dedicated worker for asynchronous balance-event processing and daily reporting.
 
 The project is intended primarily as an engineering study and portfolio project.
 

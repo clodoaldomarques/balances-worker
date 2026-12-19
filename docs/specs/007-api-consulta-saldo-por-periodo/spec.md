@@ -13,6 +13,8 @@
 > **Escopo**: adicionar um adaptador HTTP de entrada para `RetrieveBalanceByPeriodUseCase`. A projeção SQS, o caminho de escrita, o schema MySQL e o endpoint de health permanecem inalterados.
 >
 > **Atualização posterior**: a [spec 008](../008-seguranca-e-exposicao-da-api/spec.md) substitui o `org_id` da query pelo tenant confiável (`x-tenant`), publica a rota no Kong e adiciona os manifests Kubernetes. O contrato descrito aqui é o estado intermediário da implementação.
+>
+> **Migração posterior**: `GET /v1/balances/daily` foi movido para o `balances-api` (core `daily`, handler HTTP, repositório MySQL de leitura e OpenAPI). O `balances-worker` deixou de expor a consulta e passou a expor apenas o health local.
 
 ## Contexto e Motivação
 

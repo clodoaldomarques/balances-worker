@@ -9,6 +9,8 @@
 **Entrada**: [spec 007](../007-api-consulta-saldo-por-periodo/spec.md), [spec 002](../002-api-de-health/spec.md), `core-sdk/pkg/auth` e a configuração do Kong em `infra-local`
 
 > **Escopo**: tirar a consulta de saldo do modo piloto sem autenticação, derivar o tenant do header confiável injetado pelo gateway, publicar a rota no Kong e levar o worker para o cluster local. O caminho de escrita, o consumer SQS e o health permanecem inalterados. A versão de estreia do worker é **v1.0.0**.
+>
+> **Migração posterior**: a consulta foi movida para o `balances-api` e publicada pelo Kong em `/balances-api/v1/balances/daily`. O worker não tem mais rota no Kong; permanece apenas com a projeção SQS e o health local. O diagrama e os exemplos abaixo descrevem o estado histórico desta spec.
 
 ## Contexto e Motivação
 
