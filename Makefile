@@ -1,6 +1,3 @@
-worker = balances-worker
-repository = clodoaldomarques
-
 docker-up:
 	docker compose up -d --build
 
@@ -19,19 +16,6 @@ logs:
 
 run:
 	@set -a; [ -f .env ] && . ./.env; set +a; go run cmd/main.go
-
-build:
-	docker build -t $(repository)/$(worker):$(version) -f scripts/docker/Dockerfile .
-	docker tag $(repository)/$(worker):$(version) $(repository)/$(worker):latest
-
-push:
-	docker push $(repository)/$(worker):$(version)
-	docker push $(repository)/$(worker):latest
-
-publish: build push
-
-version:
-	docker images | grep $(worker)
 
 # Aplica os manifests do worker no cluster local. O schema e os secrets são
 # provisionados pelo infra-local; este alvo só registra o worker e o Service.
@@ -75,4 +59,4 @@ verify:
 	go vet ./...
 	$(MAKE) arch-check
 
-.PHONY: docker-up docker-down docker-logs up down logs run build push publish version test send-event apply destroy restart
+.PHONY: docker-up docker-down docker-logs up down logs run test send-event apply destroy restart
