@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
@@ -84,18 +85,29 @@ func (c Handler) Close(ctx context.Context) {
 	logger.Info(ctx, "ending queue connection", logger.Fields{})
 }
 
+type snsEnvelope struct {
+	Type      string `json:"Type"`
+	MessageID string `json:"MessageId"`
+	TopicArn  string `json:"TopicArn"`
+	Message   string `json:"Message"`
+}
+
 func messageToEvent(messages []types.Message) (map[string]domain.Event, error) {
 	evts := map[string]domain.Event{}
 	for _, m := range messages {
-		var objectMap map[string]string
-		err := json.Unmarshal([]byte(*m.Body), &objectMap)
-		if err != nil {
-			return map[string]domain.Event{}, err
+		var envelope snsEnvelope
+		if err := json.Unmarshal([]byte(*m.Body), &envelope); err != nil {
+			return map[string]domain.Event{}, fmt.Errorf("invalid SNS envelope: %w", err)
+		}
+		if envelope.Type != "Notification" {
+			return map[string]domain.Event{}, fmt.Errorf("invalid SNS envelope: type must be Notification")
+		}
+		if strings.TrimSpace(envelope.Message) == "" {
+			return map[string]domain.Event{}, fmt.Errorf("invalid SNS envelope: message is required")
 		}
 
 		var evt domain.Event
-		err = json.Unmarshal([]byte(objectMap["Message"]), &evt)
-		if err != nil {
+		if err := json.Unmarshal([]byte(envelope.Message), &evt); err != nil {
 			return map[string]domain.Event{}, err
 		}
 		evts[*m.ReceiptHandle] = evt

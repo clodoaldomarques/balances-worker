@@ -39,6 +39,7 @@ var (
 type CreateAccountEvent struct {
 	AccountID int64                      `json:"account_id"`
 	OrgID     string                     `json:"org_id"`
+	ProgramID int64                      `json:"program_id"`
 	Limits    map[string]decimal.Decimal `json:"limits"`
 	Balances  map[string]decimal.Decimal `json:"balances"`
 	CreatedAt time.Time                  `json:"created_at"`
@@ -59,6 +60,7 @@ func (cae CreateAccountEvent) ToDailyBalance() Balance {
 type UpdateAccountEvent struct {
 	AccountID int64                      `json:"account_id"`
 	OrgID     string                     `json:"org_id"`
+	ProgramID int64                      `json:"program_id"`
 	Limits    map[string]decimal.Decimal `json:"limits"`
 	Balances  map[string]decimal.Decimal `json:"balances"`
 	Status    string                     `json:"status"`
@@ -77,14 +79,16 @@ func (uae UpdateAccountEvent) ToDailyBalance() Balance {
 }
 
 type ProcessEntryEvent struct {
-	AccountID  int64                      `json:"account_id"`
-	OrgID      string                     `json:"org_id"`
-	TrackingID string                     `json:"tracking_id"`
-	Impacts    []ImpactEvent              `json:"impacts"`
-	Limits     map[string]decimal.Decimal `json:"limits"`
-	Balances   map[string]decimal.Decimal `json:"balances"`
-	Version    int64                      `json:"version"`
-	CreatedAt  time.Time                  `json:"created_at"`
+	AccountID      int64                      `json:"account_id"`
+	OrgID          string                     `json:"org_id"`
+	CorrelationID  string                     `json:"correlation_id"`
+	ProcessingCode string                     `json:"processing_code"`
+	ProgramID      int64                      `json:"program_id"`
+	Impacts        []ImpactEvent              `json:"impacts"`
+	Limits         map[string]decimal.Decimal `json:"limits"`
+	Balances       map[string]decimal.Decimal `json:"balances"`
+	Version        int64                      `json:"version"`
+	CreatedAt      time.Time                  `json:"created_at"`
 }
 
 func (pee ProcessEntryEvent) ToDailyBalance() Balance {

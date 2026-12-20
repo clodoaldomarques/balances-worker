@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Balances Worker
-  version: 2.0.0
+  version: 2.1.0
   summary: Projeção de saldos diários.
   description: >-
     O balances-worker consome lançamentos do SQS e atualiza o saldo diário no

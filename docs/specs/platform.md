@@ -66,7 +66,7 @@ Payloads em `internal/worker/domain/daily/events.go`:
 | `update_account` | `UpdateAccountEvent` | `updated_at` | `Service.UpdateExistingBalance` |
 | `process_entry` | `ProcessEntryEvent` | `created_at` | `Service.UpdateExistingBalance` |
 
-Campos comuns: `account_id` (`int64`), `org_id` (`string`), `limits` e `balances` (`map[string]decimal.Decimal`), `version` (`int64`). `ProcessEntryEvent` acrescenta `tracking_id` e `impacts[]` (`balance`, `operation`, `amount`, `rules`), que **não são usados** no cálculo atual (INFERIDO: o payload já traz o snapshot de saldos).
+Campos comuns: `account_id` (`int64`), `org_id` (`string`), `program_id` (`int64`), `limits` e `balances` (`map[string]decimal.Decimal`), `version` (`int64`). `ProcessEntryEvent` acrescenta `correlation_id`, `processing_code` e `impacts[]` (`balance`, `operation`, `amount`, `rules`), que **não são usados** no cálculo atual (INFERIDO: o payload já traz o snapshot de saldos).
 
 ## Modelo de dados
 
@@ -124,5 +124,5 @@ Não há Docker Compose, LocalStack ou MySQL exigidos pelos testes unitários �
 - Mocks regenerados ao lado das portas; suíte com fakes in-memory, consumer SQS e health HTTP sem AWS/MySQL.
 - `Makefile` com `arch-check` e `verify`; `go build ./...`, `go test ./...`, `go vet ./...` e `make arch-check` passam.
 - A spec 006 implementou a consulta por período (`RetrieveBalanceByPeriodUseCase`, `Service.RetrieveBalanceByPeriod` e `Repository.RetrieveBalanceByPeriod`) e a spec 007 expôs `GET /v1/balances/daily` no worker; a spec 008 adicionou autenticação via `x-tenant` e a rota no Kong (release `v1.0.0`, contrato ampliado em `v1.1.0`).
-- **Migração posterior**: a consulta de saldos diários foi movida para o `balances-api` (`internal/core/daily`, handler HTTP, repositório MySQL de leitura, testes com fake e `go-sqlmock`, OpenAPI). O `balances-worker` mantém apenas a projeção de `daily_balances`, o consumer SQS e o health local (`GET /`), sem rota no Kong. O contrato do worker em `api/openapi.yaml` é `2.0.0`.
+- **Migração posterior**: a consulta de saldos diários foi movida para o `balances-api` (`internal/core/daily`, handler HTTP, repositório MySQL de leitura, testes com fake e `go-sqlmock`, OpenAPI). O `balances-worker` mantém apenas a projeção de `daily_balances`, o consumer SQS e o health local (`GET /`), sem rota no Kong. O contrato do worker em `api/openapi.yaml` é `2.1.0`.
 - Bugs do baseline permanecem congelados (inclusive o `COPY cmd/worker/main.go` do Dockerfile); ver [decisions.md](005-hexagonal-adapters/decisions.md) e [constitution.md](constitution.md).

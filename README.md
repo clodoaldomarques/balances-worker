@@ -282,7 +282,7 @@ The `infra-local` repository provisions MySQL, LocalStack, the secrets and the K
 
 ## Versioning
 
-This repository follows Semantic Versioning. The first public release was `v1.0.0`; `v1.1.0` added the continuous balance series. The current release is `v2.0.0`, which removes the daily balance query endpoint (moved to the Balances API); the worker keeps only the background projection and local health probe. Tag pushes build and publish the image `clodoaldomarques/balances-worker:<version>`. The OpenAPI contract in `api/openapi.yaml` uses the same version.
+This repository follows Semantic Versioning. The first public release was `v1.0.0`; `v1.1.0` added the continuous balance series. The current release is `v2.1.0`, which aligns the worker with the SNS-wrapped account and entry events (`program_id` on account events, `correlation_id` and `processing_code` on entries). Tag pushes build and publish the image `clodoaldomarques/balances-worker:<version>`. The OpenAPI contract in `api/openapi.yaml` uses the same version.
 
 ## Design Principles
 

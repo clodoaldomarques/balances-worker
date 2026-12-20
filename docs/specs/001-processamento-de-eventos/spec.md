@@ -216,9 +216,9 @@ Um mantenedor precisa que a consulta por período esteja disponível para relat�
 | Entidade | Campos | Origem |
 |---|---|---|
 | `events.Event` | `EventID`, `EventType`, `Data`, `EventDate` | Envelope SNS→SQS (tipo ausente no repo — OBS-01) |
-| `CreateAccountEvent` | `AccountID`, `OrgID`, `Limits`, `Balances`, `CreatedAt`, `Status`, `Version` | `domain/daily/events.go` |
-| `UpdateAccountEvent` | `AccountID`, `OrgID`, `Limits`, `Balances`, `Status`, `UpdatedAt`, `Version` | `domain/daily/events.go` |
-| `ProcessEntryEvent` | `AccountID`, `OrgID`, `TrackingID`, `Impacts`, `Limits`, `Balances`, `Version`, `CreatedAt` | `domain/daily/events.go` |
+| `CreateAccountEvent` | `AccountID`, `OrgID`, `ProgramID`, `Limits`, `Balances`, `CreatedAt`, `Status`, `Version` | `domain/daily/events.go` |
+| `UpdateAccountEvent` | `AccountID`, `OrgID`, `ProgramID`, `Limits`, `Balances`, `Status`, `UpdatedAt`, `Version` | `domain/daily/events.go` |
+| `ProcessEntryEvent` | `AccountID`, `OrgID`, `CorrelationID`, `ProcessingCode`, `ProgramID`, `Impacts`, `Limits`, `Balances`, `Version`, `CreatedAt` | `domain/daily/events.go` |
 | `Balance` | `Date`, `AccountID`, `OrgID`, `Balances map[string]decimal.Decimal`, `Version` | `domain/daily/balance.go` |
 | `Repository` (interface) | `SaveNewBalance`, `UpdateExistingBalance`, `RetrieveLastBalance`, `RetrieveBalanceByPeriod` | `domain/daily/interfaces.go` |
 
