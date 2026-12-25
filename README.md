@@ -1,14 +1,14 @@
 # Balances Worker
 
-> Go worker responsible for processing balance events and generating daily balance reports.
+> Go worker responsible for processing balance events and projecting the `daily_balances` read model.
 
 ## Overview
 
-Balances Worker is a Go-based background service responsible for processing balance-related events and generating the daily balance report.
+Balances Worker is a Go-based background service responsible for consuming balance-related events and maintaining the `daily_balances` read model in MySQL.
 
-The project complements the Balances API by moving report processing away from the synchronous application flow and into a dedicated worker.
+The project complements the Balances API by moving report/read-model processing away from the synchronous application flow and into a dedicated worker. In CQRS terms, the API owns the write model and serves daily balance queries, while the worker builds the `daily_balances` read model consumed by those queries.
 
-This separation allows the processing workload to evolve independently from the API responsible for balance operations. In CQRS terms, the API is the command side and also serves daily balance queries, while the worker builds the read model (`daily_balances`).
+This separation allows the processing workload to evolve independently from the API responsible for balance operations.
 
 ## Architecture
 
@@ -16,45 +16,56 @@ This separation allows the processing workload to evolve independently from the 
                   ┌───────────────────┐
                   │    Balances API   │
                   └─────────┬─────────┘
-                            │
-                            │ Balance Events
+                            │ events
                             ▼
                   ┌───────────────────┐
-                  │   Event Source    │
+                  │ balances-sns-topic│
                   └─────────┬─────────┘
-                            │
-                            │
+                            │ subscription
+                            ▼
+                  ┌───────────────────┐
+                  │ balances-sqs-queue│
+                  │  (+ DLQ, redrive) │
+                  └─────────┬─────────┘
+                            │ SNS Notification envelope
                             ▼
                   ┌───────────────────┐
                   │  Balances Worker  │
                   │                   │
                   │        Go         │
                   └─────────┬─────────┘
-                            │
-                            │ Process
+                            │ project read model
                             ▼
                   ┌───────────────────┐
-                  │ Daily Balance     │
-                  │     Report        │
+                  │ MySQL             │
+                  │ daily_balances    │
+                  └─────────┬─────────┘
+                            │ read by
+                            ▼
+                  ┌───────────────────┐
+                  │  Balances API     │
+                  │ GET /v1/balances/ │
+                  │      daily        │
                   └───────────────────┘
 ```
 
-The worker is intentionally isolated from the API layer so that balance-report processing can run independently.
+The worker is intentionally isolated from the API layer so that balance-event processing and read-model projection can run independently.
 
 ## Responsibilities
 
-The main responsibility of the worker is to process balance events and generate the daily balance report.
+The main responsibility of the worker is to process balance events and maintain the daily balance read model.
 
 The service is responsible for:
 
-- Processing balance-related events
-- Executing background processing
-- Generating the daily balance report
-- Isolating report processing from the API lifecycle
+- Consuming balance events from `balances-sqs-queue`
+- Processing the SNS notification envelope and supported event types
+- Projecting daily balance records into the `daily_balances` table
+- Isolating read-model processing from the API lifecycle
+- Exposing only a local health probe (`GET /`)
 
 ## Why a Worker?
 
-Generating reports can involve processing multiple events and records and does not necessarily need to happen during an HTTP request.
+Generating read models can involve processing multiple events and records and does not necessarily need to happen during an HTTP request.
 
 Moving this workload to a background worker provides a clear separation between:
 
@@ -72,7 +83,7 @@ Synchronous API Operations
      Balances Worker
             │
             ▼
-    Daily Balance Report
+  daily_balances read model
 ```
 
 This architecture allows the API and reporting workload to scale independently.
@@ -83,31 +94,44 @@ This architecture allows the API and reporting workload to scale independently.
 balances-worker/
 │
 ├── api/
-│   └── openapi.yaml              # health
+│   └── openapi.yaml              # HTTP contract for the health probe
 │
 ├── cmd/
 │   └── main.go                   # composition root
 │
 ├── config/
-│   └── Application configuration
+│   └── config.go                 # environment-backed configuration
+│
+├── docs/
+│   └── specs/                    # reverse-engineered SDD specs 001-008
 │
 ├── internal/
 │   ├── core/daily/
-│   │   ├── domain/               # Balance, Event, regras de cálculo
-│   │   ├── application/          # projeção
-│   │   └── ports/                # portas e mocks
+│   │   ├── domain/               # Balance, Event, daily rules
+│   │   ├── application/          # projection use case
+│   │   └── ports/                # ports and generated mocks
 │   └── adapters/
-│       ├── inbound/sqs/          # consumer de eventos
-│       ├── inbound/http/         # health
-│       └── outbound/mysql/       # repositório de saldos
+│       ├── inbound/sqs/          # SNS-envelope SQS consumer
+│       ├── inbound/http/         # local health endpoint
+│       └── outbound/mysql/       # daily balance repository
 │
 ├── scripts/
-│   └── docker/                   # imagens e LocalStack
+│   ├── check-architecture.sh     # make arch-check
+│   ├── docker/                   # Dockerfile and LocalStack init/event
+│   ├── k8s/                      # Deployment, Service, ConfigMap
+│   ├── sql/                      # schema and migrations
+│   └── terraform/                # reference for real AWS
 │
-├── .gitignore
+├── .github/workflows/ci.yml      # tests and image publishing
+├── docker-compose.yaml
+├── Makefile
 ├── go.mod
 └── README.md
 ```
+
+### `api/`
+
+Contains the OpenAPI contract for the worker's only HTTP route, the local health probe `GET /`.
 
 ### `config/`
 
@@ -121,9 +145,13 @@ Contains the business rules and the driving/driven ports. The core does not impo
 
 Contains the inbound adapters (SQS consumer and HTTP health) and the outbound MySQL repository. The composition root is `cmd/main.go`.
 
-### `scripts/docker/`
+### `scripts/`
 
-Contains Docker-related resources used to build or run the worker.
+Contains infrastructure and deployment resources used to build, test and run the worker, including Docker Compose, LocalStack initialization, Kubernetes manifests, SQL schema and the reference Terraform configuration.
+
+### `docs/`
+
+Contains the reverse-engineered SDD specs (`docs/specs/`) with the current layout and historical baseline notes.
 
 ## Processing Model
 
@@ -145,11 +173,11 @@ The worker follows a background-processing model:
        Aggregate Data
               │
               ▼
-      Generate Daily
-          Report
+      Project daily_balances
+         Read Model
 ```
 
-This model separates event ingestion from report generation and allows processing to happen independently of the API request lifecycle.
+This model separates event ingestion from read-model projection and allows processing to happen independently of the API request lifecycle.
 
 ## Query API
 
@@ -162,20 +190,36 @@ The worker keeps only its local health probe (`GET /`). It does not expose a bus
 | Technology | Purpose |
 |---|---|
 | Go | Worker implementation |
-| Docker | Containerization |
+| Echo | Local health HTTP server |
+| Amazon SQS | Asynchronous message consumption (with DLQ/redrive) |
+| Amazon SNS | Event topic and notification envelope |
+| MySQL | `daily_balances` read-model persistence |
+| shopspring/decimal | Decimal-safe balance arithmetic |
+| core-sdk | Shared AWS config, SQS consumer and logging/tracing components |
+| OpenTelemetry | Traces, metrics and structured logs |
+| Prometheus / Zipkin | Local metrics and trace visualization |
+| Docker / Docker Compose | Containerization and standalone local stack |
+| LocalStack | Local AWS environment |
+| Kubernetes / Minikube | Cluster deployment |
+| Terraform | Infrastructure as Code reference |
+| Testify / GoMock | Unit tests and fakes |
+| GitHub Actions | CI tests and Docker Hub image publishing |
 
 ## Engineering Concepts
 
 This project demonstrates practical backend engineering concepts including:
 
 - Go backend development
-- Background processing
-- Worker-based architecture
+- Background processing and worker-based architecture
+- Event-driven architecture with SNS fan-out and SQS consumption
+- CQRS read-model projection
+- Hexagonal architecture (ports and adapters) enforced by `make arch-check`
 - Asynchronous processing
-- Event-driven architecture
-- Separation of concerns
-- Service isolation
-- Containerization
+- Separation of concerns and service isolation
+- Decimal-safe financial calculations
+- Observability: traces, metrics and structured logs
+- Health checks, graceful shutdown and containerization
+- CI/CD image publishing and semantic versioning
 
 ## Relationship with Balances API
 
@@ -194,13 +238,14 @@ Balances Worker is designed as a companion service to the Balances API.
                   ┌───────────────────┐
                   │  Balances Worker  │
                   │                   │
-                  │ Event Processing   │
+                  │ Event Processing  │
                   │       +           │
-                  │ Report Generation  │
+                  │ daily_balances    │
+                  │ Read Model        │
                   └───────────────────┘
 ```
 
-The separation allows the API to focus on balance operations while the worker handles background reporting workloads.
+The separation allows the API to focus on balance operations while the worker projects the `daily_balances` read model queried by the API.
 
 ## Local Development
 
@@ -208,6 +253,7 @@ The separation allows the API to focus on balance operations while the worker ha
 
 - Go
 - Docker
+- Make
 
 ### Clone
 
@@ -258,7 +304,7 @@ This starts MySQL, LocalStack (SQS queue + DLQ, SNS topic and subscription) and 
 | MySQL | localhost:3306 |
 | LocalStack | http://localhost:4566 |
 
-The queue and topic are provisioned by `scripts/docker/localstack/init.sh` through the LocalStack `ready.d` hook, and the schema by `scripts/sql/init.sql`, so Docker mode does not need Terraform.
+The queue and topic are provisioned by `scripts/docker/localstack/init.sh` through the LocalStack `ready.d` hook, and the schema by `scripts/sql/init.sql`, so Docker mode does not need Terraform. The worker is built as `clodoaldomarques/balances-worker:local`.
 
 To simulate an event published by the API:
 
@@ -266,7 +312,7 @@ To simulate an event published by the API:
 make send-event
 ```
 
-The worker consumes the message from `balances-sqs-queue` and writes the daily balance to MySQL. Use `make down` to stop everything and delete the volumes.
+The worker consumes the SNS-wrapped message from `balances-sqs-queue`, projects the daily balance into MySQL and exposes its health check on `GET /`. Use `make down` to stop everything and delete the volumes.
 
 ## Kubernetes (local cluster)
 
@@ -288,16 +334,16 @@ This repository follows Semantic Versioning. The first public release was `v1.0.
 
 The project follows several principles commonly used in distributed backend systems:
 
-- **Single responsibility** — report processing is isolated in a dedicated service.
+- **Single responsibility** — read-model projection is isolated in a dedicated service.
 - **Asynchronous execution** — background workloads do not need to block API requests.
-- **Service isolation** — reporting concerns are separated from balance operations.
+- **Service isolation** — projection concerns are separated from balance operations.
 - **CQRS** — the API owns the write model and serves queries; the worker projects the daily balance read model.
 - **Scalability** — worker instances can potentially be scaled independently from the API.
 - **Maintainability** — worker-specific logic remains isolated from other services.
 
 ## Project Status
 
-This project is part of my Go backend engineering portfolio and demonstrates the implementation of a dedicated worker for asynchronous balance-event processing and daily reporting.
+This project is part of my Go backend engineering portfolio and demonstrates the implementation of a dedicated worker for asynchronous balance-event processing and daily balance read-model projection.
 
 The project is intended primarily as an engineering study and portfolio project.
 

@@ -118,11 +118,12 @@ Não há Docker Compose, LocalStack ou MySQL exigidos pelos testes unitários �
 
 ## Estado atual (specs 005–008)
 
-- `core-sdk v0.8.8`, com `pkg/zap/logger`; `go.mod` inclui AWS SDK v2, `google/uuid`, `testify` e `go.uber.org/mock`.
+- `core-sdk v0.9.0`, com `pkg/zap/logger`; `go.mod` inclui AWS SDK v2, `google/uuid`, `testify` e `go.uber.org/mock`.
 - `Event`/`Type` vivem em `internal/core/daily/domain/events.go`; o envelope e os payloads são equivalentes aos do baseline.
 - Layout hexagonal: `internal/core/daily/{domain,application,ports}` e `internal/adapters/{inbound,outbound}`; `cmd/main.go` compõe e fecha as dependências.
 - Mocks regenerados ao lado das portas; suíte com fakes in-memory, consumer SQS e health HTTP sem AWS/MySQL.
 - `Makefile` com `arch-check` e `verify`; `go build ./...`, `go test ./...`, `go vet ./...` e `make arch-check` passam.
 - A spec 006 implementou a consulta por período (`RetrieveBalanceByPeriodUseCase`, `Service.RetrieveBalanceByPeriod` e `Repository.RetrieveBalanceByPeriod`) e a spec 007 expôs `GET /v1/balances/daily` no worker; a spec 008 adicionou autenticação via `x-tenant` e a rota no Kong (release `v1.0.0`, contrato ampliado em `v1.1.0`).
 - **Migração posterior**: a consulta de saldos diários foi movida para o `balances-api` (`internal/core/daily`, handler HTTP, repositório MySQL de leitura, testes com fake e `go-sqlmock`, OpenAPI). O `balances-worker` mantém apenas a projeção de `daily_balances`, o consumer SQS e o health local (`GET /`), sem rota no Kong. O contrato do worker em `api/openapi.yaml` é `2.1.0`.
-- Bugs do baseline permanecem congelados (inclusive o `COPY cmd/worker/main.go` do Dockerfile); ver [decisions.md](005-hexagonal-adapters/decisions.md) e [constitution.md](constitution.md).
+- A release `v2.1.0` alinhou o consumer ao envelope SNS e ao payload de `process_entry` (conta com `program_id`; entrada com `correlation_id`, `processing_code` e `impacts`) publicado pelo `balances-api`.
+- Divergências do baseline permanecem apenas como evidência histórica nas specs `001`-`004`; o Dockerfile atual usa build multi-stage com Go 1.27.1, compila `./cmd` e expõe a porta 5000. Ver [decisions.md](005-hexagonal-adapters/decisions.md) e [constitution.md](constitution.md).
