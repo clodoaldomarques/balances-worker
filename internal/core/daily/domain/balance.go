@@ -14,7 +14,7 @@ const (
 
 type Balance struct {
 	Date      time.Time
-	AccountID int64
+	AccountID string
 	OrgID     string
 	Balances  map[string]decimal.Decimal
 	Version   int64

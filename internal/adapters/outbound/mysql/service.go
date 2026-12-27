@@ -78,7 +78,7 @@ func (r Repository) UpdateExistingBalance(ctx context.Context, b domain.Balance)
 	}
 	return nil
 }
-func (r Repository) RetrieveLastBalance(ctx context.Context, accountID int64, orgID string) (domain.Balance, error) {
+func (r Repository) RetrieveLastBalance(ctx context.Context, accountID string, orgID string) (domain.Balance, error) {
 	var b Balance
 	err := r.db.QueryRow(SELECT_LAST_BALANCE, accountID, orgID).Scan(
 		&b.Date,

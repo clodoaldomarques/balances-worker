@@ -66,7 +66,7 @@ Payloads em `internal/worker/domain/daily/events.go`:
 | `update_account` | `UpdateAccountEvent` | `updated_at` | `Service.UpdateExistingBalance` |
 | `process_entry` | `ProcessEntryEvent` | `created_at` | `Service.UpdateExistingBalance` |
 
-Campos comuns: `account_id` (`int64`), `org_id` (`string`), `program_id` (`int64`), `limits` e `balances` (`map[string]decimal.Decimal`), `version` (`int64`). `ProcessEntryEvent` acrescenta `correlation_id`, `processing_code` e `impacts[]` (`balance`, `operation`, `amount`, `rules`), que **não são usados** no cálculo atual (INFERIDO: o payload já traz o snapshot de saldos).
+Campos comuns: `account_id` (`string`, UUID canônico `VARCHAR(36)`), `org_id` (`string`), `program_id` (`int64`), `limits` e `balances` (`map[string]decimal.Decimal`), `version` (`int64`). `ProcessEntryEvent` acrescenta `correlation_id`, `processing_code` e `impacts[]` (`balance`, `operation`, `amount`, `rules`), que **não são usados** no cálculo atual (INFERIDO: o payload já traz o snapshot de saldos).
 
 ## Modelo de dados
 
@@ -75,7 +75,7 @@ Tabela lógica `daily_balances`, inferida das consultas — não há DDL version
 | Coluna | Tipo efetivo | Origem |
 |---|---|---|
 | `date` | `time.Time`/`DATE` | data do evento, normalizada para `2006-01-02` em UTC |
-| `account_id` | `bigint` | `Balance.AccountID` |
+| `account_id` | `varchar(36)` | `Balance.AccountID` (UUID string) |
 | `org_id` | `varchar` | `Balance.OrgID` |
 | `balances` | JSON via `commons.DecimalMap` | mapa calculado (`available_balance`, `available_savings`, `hold_funds`) |
 | `version` | `bigint` | `Balance.Version`; `UPDATE` só aplica se `version < ?` |

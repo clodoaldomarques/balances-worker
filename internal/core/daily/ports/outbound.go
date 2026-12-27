@@ -12,7 +12,7 @@ import (
 type DailyBalanceRepository interface {
 	SaveNewBalance(ctx context.Context, b domain.Balance) error
 	UpdateExistingBalance(ctx context.Context, b domain.Balance) error
-	RetrieveLastBalance(ctx context.Context, accountID int64, orgID string) (domain.Balance, error)
+	RetrieveLastBalance(ctx context.Context, accountID string, orgID string) (domain.Balance, error)
 }
 
 // HealthChecker is the driven port consumed by the HTTP health adapter.
