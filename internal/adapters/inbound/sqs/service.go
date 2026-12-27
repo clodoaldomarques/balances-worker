@@ -110,7 +110,23 @@ func messageToEvent(messages []types.Message) (map[string]domain.Event, error) {
 		if err := json.Unmarshal([]byte(envelope.Message), &evt); err != nil {
 			return map[string]domain.Event{}, err
 		}
+		if err := validateEventAccountID(evt); err != nil {
+			return map[string]domain.Event{}, err
+		}
 		evts[*m.ReceiptHandle] = evt
 	}
 	return evts, nil
+}
+
+func validateEventAccountID(evt domain.Event) error {
+	data, ok := evt.Data.(map[string]any)
+	if !ok {
+		return domain.ErrInvalidAccountID
+	}
+	raw, ok := data["account_id"].(string)
+	if !ok {
+		return domain.ErrInvalidAccountID
+	}
+	_, err := domain.ParseAccountID(raw)
+	return err
 }

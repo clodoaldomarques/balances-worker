@@ -87,7 +87,7 @@ func TestServiceWithInMemoryPorts(t *testing.T) {
 				err := uc.Process(context.Background(), domain.Event{
 					EventType: string(tt.eventType),
 					Data: map[string]any{
-						"account_id": int64(1234),
+						"account_id": "00000000-0000-4000-8000-000000000001",
 						"org_id":     "TN-Test",
 						"version":    int64(2),
 						"created_at": "2024-12-01T10:00:00Z",
@@ -138,7 +138,7 @@ func (r *inMemoryRepository) UpdateExistingBalance(ctx context.Context, b domain
 	return nil
 }
 
-func (r *inMemoryRepository) RetrieveLastBalance(ctx context.Context, accountID int64, orgID string) (domain.Balance, error) {
+func (r *inMemoryRepository) RetrieveLastBalance(ctx context.Context, accountID string, orgID string) (domain.Balance, error) {
 	if r.err != nil {
 		return domain.Balance{}, r.err
 	}
@@ -157,7 +157,7 @@ func (r *inMemoryRepository) RetrieveLastBalance(ctx context.Context, accountID 
 func buildContractBalance(d string) domain.Balance {
 	return domain.Balance{
 		Date:      parseContractDate(d),
-		AccountID: 1234,
+		AccountID: "00000000-0000-4000-8000-000000000001",
 		OrgID:     "TN-Test",
 		Balances: map[string]decimal.Decimal{
 			domain.AvailableBalance: decimal.NewFromInt(10),
@@ -169,4 +169,55 @@ func buildContractBalance(d string) domain.Balance {
 func parseContractDate(d string) time.Time {
 	date, _ := time.Parse("2006-01-02", d)
 	return date
+}
+
+func TestServiceRejectsInvalidAccountIDWithoutProjection(t *testing.T) {
+	cases := map[string]any{
+		"missing":        nil,
+		"numeric":        123,
+		"numeric_string": "123",
+		"nil uuid":       "00000000-0000-0000-0000-000000000000",
+		"malformed":      "not-a-uuid",
+	}
+	for name, accountID := range cases {
+		t.Run(name, func(t *testing.T) {
+			repo := newInMemoryRepository()
+			uc := NewService(repo)
+			data := map[string]any{
+				"org_id":     "TN-Test",
+				"version":    int64(1),
+				"created_at": "2024-12-01T10:00:00Z",
+				"limits":     map[string]any{"total_limit": decimal.NewFromInt(100)},
+				"balances":   map[string]any{"available": decimal.NewFromInt(20)},
+			}
+			if accountID != nil {
+				data["account_id"] = accountID
+			}
+			err := uc.Process(context.Background(), domain.Event{
+				EventType: string(domain.CREATE_ACCOUNT),
+				Data:      data,
+			})
+			require.Error(t, err)
+			assert.Empty(t, repo.saved)
+		})
+	}
+}
+
+func TestServiceNormalizesUppercaseAccountID(t *testing.T) {
+	repo := newInMemoryRepository()
+	uc := NewService(repo)
+	err := uc.Process(context.Background(), domain.Event{
+		EventType: string(domain.CREATE_ACCOUNT),
+		Data: map[string]any{
+			"account_id": "6F1C3A52-9D1E-4F0B-8A5C-2B7E4C1D9F30",
+			"org_id":     "TN-Test",
+			"version":    int64(1),
+			"created_at": "2024-12-01T10:00:00Z",
+			"limits":     map[string]any{"total_limit": decimal.NewFromInt(100)},
+			"balances":   map[string]any{"available": decimal.NewFromInt(20)},
+		},
+	})
+	require.NoError(t, err)
+	require.Len(t, repo.saved, 1)
+	assert.Equal(t, "6f1c3a52-9d1e-4f0b-8a5c-2b7e4c1d9f30", repo.saved[0].AccountID)
 }

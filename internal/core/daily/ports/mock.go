@@ -133,7 +133,7 @@ func (m *MockDailyBalanceRepository) EXPECT() *MockDailyBalanceRepositoryMockRec
 }
 
 // RetrieveLastBalance mocks base method.
-func (m *MockDailyBalanceRepository) RetrieveLastBalance(ctx context.Context, accountID int64, orgID string) (domain.Balance, error) {
+func (m *MockDailyBalanceRepository) RetrieveLastBalance(ctx context.Context, accountID, orgID string) (domain.Balance, error) {
 	m.ctrl.T.Helper()
 	ret := m.ctrl.Call(m, "RetrieveLastBalance", ctx, accountID, orgID)
 	ret0, _ := ret[0].(domain.Balance)

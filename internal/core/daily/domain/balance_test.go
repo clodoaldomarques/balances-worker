@@ -36,7 +36,7 @@ func TestCalculate(t *testing.T) {
 func TestCreateAccountEvent_ToDailyBalance(t *testing.T) {
 	brt := time.FixedZone("BRT", -3*60*60)
 	event := CreateAccountEvent{
-		AccountID: 1234,
+		AccountID: "00000000-0000-4000-8000-000000000001",
 		OrgID:     "TN-Test",
 		Limits:    map[string]decimal.Decimal{TotalLimit: decimal.NewFromInt(100)},
 		Balances: map[string]decimal.Decimal{
@@ -51,7 +51,7 @@ func TestCreateAccountEvent_ToDailyBalance(t *testing.T) {
 	got := event.ToDailyBalance()
 
 	assert.Equal(t, time.Date(2024, 12, 5, 0, 0, 0, 0, time.UTC), got.Date)
-	assert.Equal(t, int64(1234), got.AccountID)
+	assert.Equal(t, "00000000-0000-4000-8000-000000000001", got.AccountID)
 	assert.Equal(t, "TN-Test", got.OrgID)
 	assert.Equal(t, int64(7), got.Version)
 	assert.Equal(t, decimal.NewFromInt(120), got.Balances[AvailableBalance])

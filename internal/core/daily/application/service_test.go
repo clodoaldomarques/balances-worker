@@ -24,7 +24,7 @@ func TestService_UpdateExistingBalance(t *testing.T) {
 			name: "when update existing balance without error",
 			setup: func(ctrl *gomock.Controller) *Service {
 				m := ports.NewMockDailyBalanceRepository(ctrl)
-				m.EXPECT().RetrieveLastBalance(gomock.Any(), gomock.Eq(int64(1234)), gomock.Eq("TN-Test")).Return(buildFakeBalance("2024-12-01"), nil).Times(1)
+				m.EXPECT().RetrieveLastBalance(gomock.Any(), gomock.Eq("00000000-0000-4000-8000-000000000001"), gomock.Eq("TN-Test")).Return(buildFakeBalance("2024-12-01"), nil).Times(1)
 				m.EXPECT().UpdateExistingBalance(gomock.Any(), gomock.Any()).Return(nil).Times(1)
 				return NewService(m)
 			},
@@ -39,7 +39,7 @@ func TestService_UpdateExistingBalance(t *testing.T) {
 			name: "when fill latest balances",
 			setup: func(ctrl *gomock.Controller) *Service {
 				m := ports.NewMockDailyBalanceRepository(ctrl)
-				m.EXPECT().RetrieveLastBalance(gomock.Any(), gomock.Eq(int64(1234)), gomock.Eq("TN-Test")).Return(buildFakeBalance("2024-12-01"), nil).Times(1)
+				m.EXPECT().RetrieveLastBalance(gomock.Any(), gomock.Eq("00000000-0000-4000-8000-000000000001"), gomock.Eq("TN-Test")).Return(buildFakeBalance("2024-12-01"), nil).Times(1)
 				m.EXPECT().SaveNewBalance(gomock.Any(), gomock.Any()).Return(nil).Times(9)
 				return NewService(m)
 			},
@@ -54,7 +54,7 @@ func TestService_UpdateExistingBalance(t *testing.T) {
 			name: "when update existing balance with retrieve error",
 			setup: func(ctrl *gomock.Controller) *Service {
 				m := ports.NewMockDailyBalanceRepository(ctrl)
-				m.EXPECT().RetrieveLastBalance(gomock.Any(), gomock.Eq(int64(1234)), gomock.Eq("TN-Test")).Return(domain.Balance{}, errors.New("not found")).Times(1)
+				m.EXPECT().RetrieveLastBalance(gomock.Any(), gomock.Eq("00000000-0000-4000-8000-000000000001"), gomock.Eq("TN-Test")).Return(domain.Balance{}, errors.New("not found")).Times(1)
 				return NewService(m)
 			},
 			fields: func() domain.Balance {
@@ -68,7 +68,7 @@ func TestService_UpdateExistingBalance(t *testing.T) {
 			name: "when update existing balance with update error",
 			setup: func(ctrl *gomock.Controller) *Service {
 				m := ports.NewMockDailyBalanceRepository(ctrl)
-				m.EXPECT().RetrieveLastBalance(gomock.Any(), gomock.Eq(int64(1234)), gomock.Eq("TN-Test")).Return(buildFakeBalance("2024-12-01"), nil).Times(1)
+				m.EXPECT().RetrieveLastBalance(gomock.Any(), gomock.Eq("00000000-0000-4000-8000-000000000001"), gomock.Eq("TN-Test")).Return(buildFakeBalance("2024-12-01"), nil).Times(1)
 				m.EXPECT().UpdateExistingBalance(gomock.Any(), gomock.Any()).Return(errors.New("fail")).Times(1)
 				return NewService(m)
 			},
@@ -94,7 +94,7 @@ func buildFakeBalance(d string) domain.Balance {
 	date, _ := time.Parse("2006-01-02", d)
 	return domain.Balance{
 		Date:      date,
-		AccountID: 1234,
+		AccountID: "00000000-0000-4000-8000-000000000001",
 		OrgID:     "TN-Test",
 		Balances: map[string]decimal.Decimal{
 			"Saldo": decimal.NewFromInt(10),

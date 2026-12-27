@@ -179,6 +179,10 @@ The worker follows a background-processing model:
 
 This model separates event ingestion from read-model projection and allows processing to happen independently of the API request lifecycle.
 
+## UUID contract
+
+Events published by `balances-api` carry `event_data.account_id` as a canonical UUID string (`8-4-4-4-12`, case-insensitive on input and normalized to lowercase). The worker validates and normalizes `account_id` before projecting `daily_balances.account_id VARCHAR(36)`; events with missing, malformed, numeric, or nil UUID `account_id` are treated as invalid and do not generate a projection. The local seed uses account `00000000-0000-4000-8000-000000000001` / `org-1`; see `scripts/sql/init.sql`. The service version remains `v2.1.0`.
+
 ## Query API
 
 The daily balance query endpoint moved to the Balances API so the worker only owns background processing. The read model query is now served at `/balances-api/v1/balances/daily` through Kong; see the Balances API OpenAPI contract for parameters, response shape, gap-filling behavior and error codes.

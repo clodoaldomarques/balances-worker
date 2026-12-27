@@ -39,7 +39,7 @@ func TestDailyBalancesRouteIsGone(t *testing.T) {
 	rec := httptest.NewRecorder()
 	s.ServeHTTP(rec, httptest.NewRequest(
 		http.MethodGet,
-		"/v1/balances/daily?account_id=1234&from=2024-12-01&to=2024-12-05",
+		"/v1/balances/daily?account_id=00000000-0000-4000-8000-000000000001&from=2024-12-01&to=2024-12-05",
 		nil,
 	))
 

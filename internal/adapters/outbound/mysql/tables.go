@@ -9,7 +9,7 @@ import (
 
 type Balance struct {
 	Date      time.Time          `json:"date"`
-	AccountID int64              `json:"account_id"`
+	AccountID string             `json:"account_id"`
 	OrgID     string             `json:"org_id"`
 	Balances  commons.DecimalMap `json:"balances"`
 	Version   int64              `json:"version"`

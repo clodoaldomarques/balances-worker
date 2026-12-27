@@ -57,6 +57,11 @@ func processCreateAccount(ctx context.Context, s Service, e domain.Event) error 
 	if err := json.Unmarshal(jsonStr, &cae); err != nil {
 		return err
 	}
+	accountID, err := domain.ParseAccountID(cae.AccountID)
+	if err != nil {
+		return err
+	}
+	cae.AccountID = accountID
 
 	if err := s.CreateNewBalance(ctx, cae.ToDailyBalance()); err != nil {
 		return err
@@ -74,6 +79,11 @@ func processUpdateAccount(ctx context.Context, s Service, e domain.Event) error 
 	if err := json.Unmarshal(jsonStr, &uae); err != nil {
 		return err
 	}
+	accountID, err := domain.ParseAccountID(uae.AccountID)
+	if err != nil {
+		return err
+	}
+	uae.AccountID = accountID
 
 	if err := s.UpdateExistingBalance(ctx, uae.ToDailyBalance()); err != nil {
 		return err
@@ -91,6 +101,11 @@ func processProcessEntry(ctx context.Context, s Service, e domain.Event) error {
 	if err := json.Unmarshal(jsonStr, &pee); err != nil {
 		return err
 	}
+	accountID, err := domain.ParseAccountID(pee.AccountID)
+	if err != nil {
+		return err
+	}
+	pee.AccountID = accountID
 
 	if err := s.UpdateExistingBalance(ctx, pee.ToDailyBalance()); err != nil {
 		return err
